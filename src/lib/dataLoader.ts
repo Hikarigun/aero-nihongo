@@ -4,7 +4,6 @@ import type {
   GrammarItem,
   JlptLevel,
   KanjiItem,
-  SentenceFurigana,
   SentencePt,
   VocabItem,
 } from '../types';
@@ -36,11 +35,8 @@ export async function loadAllN5N3Vocab(): Promise<VocabItem[]> {
 export const loadKanjiAll = () => fetchCached<KanjiItem[]>(`${BASE}/kanji-all.json`);
 export const loadGrammarAll = () => fetchCached<GrammarItem[]>(`${BASE}/grammar-n5-n3.json`);
 export const loadSentencesPt = () => fetchCached<SentencePt[]>(`${BASE}/sentences-pt.json`);
-export const loadSentencesFurigana = () =>
-  fetchCached<SentenceFurigana[]>(`${BASE}/sentences-jlpt.json`);
 export const loadDictionary = () => fetchCached<DictionaryTuple[]>(`${BASE}/dictionary.json`);
 
-/** Maps JMdict part-of-speech codes to friendly Brazilian Portuguese badges */
 export const POS_PT: Record<string, string> = {
   n: 'Substantivo',
   'n-adv': 'Subst. Adverbial',

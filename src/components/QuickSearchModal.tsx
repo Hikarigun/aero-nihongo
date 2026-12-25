@@ -110,7 +110,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
             Busca Rápida Universal (Dicionário 22k + Kanjis)
           </div>
           <button type="button" className="aero-btn aero-btn-glass aero-btn-sm" onClick={onClose}>
-            <X size={14} /> Esc
+            <X size={14} /> Fechar
           </button>
         </div>
 
@@ -168,7 +168,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
                         }}
                       >
                         <strong className="jp-text" style={{ fontSize: '1.2rem' }}>{k.c}</strong>
-                        <span>{k.pt[0] || k.en[0]}</span>
+                        <span>{k.pt[0]}</span>
                         <LevelBadge level={k.lvl} />
                       </button>
                     ))}
@@ -202,7 +202,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
                             {pos && <span className="aero-badge badge-soft">{translatePos(pos)}</span>}
                           </div>
                           <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#092c4d' }}>
-                            {pt || en}
+                            {pt}
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
@@ -224,7 +224,7 @@ export const QuickSearchModal: React.FC<QuickSearchModalProps> = ({
                                 level: lvl || 'N3',
                                 label: w,
                                 sublabel: r,
-                                meaning: pt || en,
+                                meaning: pt,
                               });
                             }}
                           >

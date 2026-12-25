@@ -1,22 +1,26 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import {
   ArrowRight,
+  BookA,
   BookOpen,
-  CheckCircle2,
+  BookOpenCheck,
   Compass,
-  Download,
   Flame,
-  GraduationCap,
   Headphones,
-  Library,
   Play,
   Sparkles,
   Target,
   Trophy,
-  Upload,
 } from 'lucide-react';
-import type { DatasetMeta, JlptLevel, NavSection, SrsRecord, StudySchedule, StudyStats } from '../types';
-import { exportAllProgress, getDueItems, getMascotRank, importAllProgress } from '../lib/srs';
+import type {
+  DatasetMeta,
+  JlptLevel,
+  LearnTrack,
+  PracticeSubTab,
+  SrsRecord,
+  StudyStats,
+} from '../types';
+import { getDueItems, getMascotRank } from '../lib/srs';
 import { playBubbleClick } from '../lib/audio';
 import { LevelBadge, MasteryTube } from '../components/MasteryMeter';
 
@@ -24,78 +28,37 @@ interface HomePageProps {
   meta: DatasetMeta | null;
   srsMap: Record<string, SrsRecord>;
   stats: StudyStats;
-  schedules: StudySchedule[];
-  onToggleSchedule: (id: string) => void;
-  onNavigate: (section: NavSection, quizPreset?: { level?: JlptLevel; mode?: string }) => void;
-  onReloadStorage: () => void;
+  completedStages: Set<string>;
+  onGoLearn: (track: LearnTrack) => void;
+  onGoPractice: (sub: PracticeSubTab, preset?: { level?: JlptLevel; mode?: string }) => void;
+  onGoDictionary: () => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
   meta,
   srsMap,
   stats,
-  schedules,
-  onToggleSchedule,
-  onNavigate,
-  onReloadStorage,
+  completedStages,
+  onGoLearn,
+  onGoPractice,
+  onGoDictionary,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [backupMsg, setBackupMsg] = useState<string>('');
-
   const mascot = getMascotRank(stats.xp);
   const dueAll = getDueItems(srsMap);
   const allSrs = Object.values(srsMap);
   const masteredCount = allSrs.filter((r) => r.mastery >= 7).length;
-  const accuracy =
-    stats.totalAnswered > 0 ? Math.round((stats.totalCorrect / stats.totalAnswered) * 100) : 100;
   const dailyPct = Math.min(100, Math.round((stats.todayCount / Math.max(1, stats.dailyGoal)) * 100));
 
-  const levelMasteryPct = (lvl: JlptLevel) => {
-    const studied = allSrs.filter((r) => r.level === lvl);
-    if (!meta || studied.length === 0) return 0;
-    const totalPool =
-      lvl === 'N5'
-        ? meta.counts.vocabN5 + meta.counts.kanjiN5 + meta.counts.grammarN5
-        : lvl === 'N4'
-          ? meta.counts.vocabN4 + meta.counts.kanjiN4 + meta.counts.grammarN4
-          : meta.counts.vocabN3 + meta.counts.kanjiN3 + meta.counts.grammarN3;
-    const avg = studied.reduce((acc, s) => acc + s.mastery / 10, 0);
-    return Math.min(100, Math.round((avg / Math.max(1, totalPool)) * 100));
-  };
+  const n5Done = Array.from(completedStages).filter((id) => id.startsWith('N5-')).length;
+  const n4Done = Array.from(completedStages).filter((id) => id.startsWith('N4-')).length;
+  const n3Done = Array.from(completedStages).filter((id) => id.startsWith('N3-')).length;
 
-  const handleExport = () => {
-    playBubbleClick();
-    const blob = new Blob([exportAllProgress()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `aeronihongo-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setBackupMsg('Backup salvo em arquivo JSON!');
-  };
-
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const ok = importAllProgress(String(reader.result || ''));
-      if (ok) {
-        onReloadStorage();
-        setBackupMsg('Progresso restaurado com sucesso!');
-      } else {
-        setBackupMsg('Arquivo de backup inválido.');
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  const isBrandNew = allSrs.length < 5 && stats.totalAnswered < 5;
+  const activeLevel: JlptLevel = n5Done < 68 ? 'N5' : n4Done < 63 ? 'N4' : 'N3';
+  const nextStageNum = activeLevel === 'N5' ? n5Done + 1 : activeLevel === 'N4' ? n4Done + 1 : n3Done + 1;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Hero Aero Glass Window with Mizuki + Clear Next-Step Mission */}
+      {/* CALM FOCUSED HERO: Mizuki + 1 Clear Next Action */}
       <section className="aero-window">
         <div className="aero-window-header">
           <div className="aero-window-title">
@@ -104,11 +67,11 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span className="aero-orb-dot cyan" />
               <span className="aero-orb-dot blue" />
             </span>
-            Painel Principal — AeroNihongo (N5 → N3)
+            Seu Estudo de Hoje — AeroNihongo
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <span className="aero-badge badge-n5">
-              <Flame size={12} /> {stats.streak} {stats.streak === 1 ? 'dia' : 'dias'} de ofensiva
+              <Flame size={12} /> {stats.streak} {stats.streak === 1 ? 'dia seguido' : 'dias seguidos'}
             </span>
             <span className="aero-badge badge-n4">
               <Trophy size={12} /> {stats.xp} XP
@@ -116,226 +79,139 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
 
-        <div className="aero-window-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="aero-window-body" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div style={{ display: 'flex', gap: 20, alignItems: 'stretch', flexWrap: 'wrap' }}>
-            {/* Mizuki Orb + Daily Goal */}
-            <div className="aero-card" style={{ flex: '1 1 360px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            {/* Primary Focus Action Card */}
+            <div
+              className="aero-card"
+              style={{
+                flex: '1.35 1 400px',
+                background: 'linear-gradient(145deg, rgba(226,252,240,0.94), rgba(214,244,255,0.92))',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 14,
+                padding: 20,
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <LevelBadge level={activeLevel} />
+                  <span style={{ fontSize: '0.76rem', fontWeight: 900, color: '#15803d', letterSpacing: '0.04em' }}>
+                    ESTUDO PROGRESSIVO • SEM SOBRECARGA
+                  </span>
+                </div>
+                <h1 style={{ margin: '0 0 8px', fontSize: '1.48rem', color: '#053563', lineHeight: 1.25 }}>
+                  {dueAll.length >= 5
+                    ? `Hora de revisar ${dueAll.length} itens prontos na sua memória!`
+                    : `Continuar sua trilha: ${activeLevel} — Etapa ${nextStageNum}`}
+                </h1>
+                <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--aero-ink-soft)', lineHeight: 1.55, fontWeight: 600 }}>
+                  {dueAll.length >= 5
+                    ? 'A revisão espaçada reforça o que você está quase esquecendo em poucos minutos. Depois, avance mais uma etapa!'
+                    : 'Cada etapa apresenta apenas ~10 palavras, 2 kanjis e 1–2 gramáticas — 1 item por vez, com áudio e mini-fixação no final (~5 min).'}
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="aero-btn aero-btn-green"
+                  style={{ padding: '12px 24px', fontSize: '0.98rem' }}
+                  onClick={() => {
+                    playBubbleClick();
+                    if (dueAll.length >= 5) {
+                      onGoPractice('renshuu', { mode: 'srs', level: activeLevel });
+                    } else {
+                      onGoLearn(activeLevel);
+                    }
+                  }}
+                >
+                  <Play size={17} />
+                  {dueAll.length >= 5
+                    ? `Revisar ${dueAll.length} Itens Agora`
+                    : `Abrir Trilha ${activeLevel} (Etapa ${nextStageNum})`}
+                </button>
+
+                <button
+                  type="button"
+                  className="aero-btn aero-btn-glass"
+                  onClick={() => {
+                    playBubbleClick();
+                    onGoLearn('base');
+                  }}
+                >
+                  <Compass size={16} /> Revisar Partículas &amp; Verbos
+                </button>
+              </div>
+            </div>
+
+            {/* Compact Mizuki Companion & Daily Goal */}
+            <div className="aero-card" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div
                   style={{
-                    width: 88,
-                    height: 88,
+                    width: 72,
+                    height: 72,
                     borderRadius: '50%',
                     overflow: 'hidden',
                     border: '3px solid rgba(255,255,255,0.98)',
-                    boxShadow: '0 8px 20px rgba(0, 140, 224, 0.32)',
+                    boxShadow: '0 6px 18px rgba(0, 140, 224, 0.3)',
                     flexShrink: 0,
-                    background: 'radial-gradient(circle at 30% 25%, #e6fbff, #38bdf8)',
                   }}
                 >
                   <img
                     src="./images/mizuki-mascot.jpg"
-                    alt="Mizuki, mascote Frutiger Aero"
+                    alt="Mizuki"
                     style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                   />
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '1.22rem', fontWeight: 900, color: '#063563' }}>
-                      Mizuki — Nv. {mascot.level}
-                    </span>
-                    <span className="aero-badge badge-n4">
-                      {mascot.titlePt} (<span className="jp-text">{mascot.titleJa}</span>)
-                    </span>
+                <div>
+                  <div style={{ fontWeight: 900, fontSize: '1.08rem', color: '#053563' }}>
+                    Mizuki • Nv. {mascot.level}
                   </div>
-                  <p style={{ margin: '5px 0 8px', fontSize: '0.86rem', color: 'var(--aero-ink-soft)', fontWeight: 600 }}>
-                    &ldquo;{mascot.messagePt}&rdquo;
-                  </p>
-                  <MasteryTube pct={mascot.progressPct} variant="blue" height={9} />
+                  <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0077cc' }}>
+                    {mascot.titlePt} (<span className="jp-text">{mascot.titleJa}</span>)
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--aero-ink-muted)', marginTop: 2 }}>
+                    {allSrs.length} itens na memória • {masteredCount} dominados
+                  </div>
                 </div>
               </div>
 
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                  <span style={{ fontWeight: 900, fontSize: '0.84rem', color: '#073c6d', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <Target size={15} color="#0095e8" /> Meta Diária de Exercícios
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 900, color: '#073c6d', marginBottom: 4 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Target size={14} color="#0095e8" /> Meta de Hoje
                   </span>
-                  <span style={{ fontWeight: 900, color: '#15803d', fontSize: '0.84rem' }}>
-                    {stats.todayCount} / {stats.dailyGoal}
+                  <span style={{ color: '#15803d' }}>
+                    {stats.todayCount} / {stats.dailyGoal} respostas
                   </span>
                 </div>
                 <MasteryTube pct={dailyPct} variant="green" height={11} />
               </div>
 
-              <div className="grid-3" style={{ gap: 8 }}>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(220,245,255,0.65)' }}>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#006bb8' }}>{dueAll.length}</div>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--aero-ink-muted)' }}>Revisões SRS</div>
-                </div>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(220,255,232,0.65)' }}>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#15803d' }}>{masteredCount}</div>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--aero-ink-muted)' }}>Dominados</div>
-                </div>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(255,248,220,0.72)' }}>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#b45309' }}>{accuracy}%</div>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--aero-ink-muted)' }}>Precisão</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Guided "What to do right now?" Card */}
-            <div
-              className="aero-card"
-              style={{
-                flex: '1 1 360px',
-                background: 'linear-gradient(145deg, rgba(226,252,240,0.92), rgba(218,244,255,0.9))',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '0.74rem', fontWeight: 900, color: '#15803d', letterSpacing: '0.04em', marginBottom: 4 }}>
-                  {isBrandNew ? 'COMECE POR AQUI — ROTEIRO EM 3 PASSOS' : 'SUA MISSÃO SUGERIDA AGORA'}
-                </div>
-                <h2 style={{ margin: '0 0 8px', fontSize: '1.18rem', color: '#053563' }}>
-                  {dueAll.length > 0
-                    ? `Você tem ${dueAll.length} ${dueAll.length === 1 ? 'item pronto' : 'itens prontos'} para revisar no SRS!`
-                    : 'Siga o ciclo simples: Estudar Lição → Cartões → Quiz → Audição'}
-                </h2>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <button
-                    type="button"
-                    className="aero-card interactive"
-                    style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}
-                    onClick={() => {
-                      playBubbleClick();
-                      onNavigate('fundamentos');
-                    }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', fontWeight: 800, color: '#053969' }}>
-                      <CheckCircle2 size={16} color="#0095e8" /> 1. Revisar Partículas &amp; Conjugator de Verbos
-                    </span>
-                    <ArrowRight size={15} color="#0077cc" />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="aero-card interactive"
-                    style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}
-                    onClick={() => {
-                      playBubbleClick();
-                      onNavigate('n5');
-                    }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', fontWeight: 800, color: '#053969' }}>
-                      <CheckCircle2 size={16} color="#16a34a" /> 2. Abrir Lição 1 do N5 (25 palavras + Flashcards!)
-                    </span>
-                    <ArrowRight size={15} color="#16a34a" />
-                  </button>
-
-                  <button
-                    type="button"
-                    className="aero-card interactive"
-                    style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}
-                    onClick={() => {
-                      playBubbleClick();
-                      onNavigate('renshuu', { level: 'N5', mode: dueAll.length > 0 ? 'srs' : 'vocab-meaning' });
-                    }}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', fontWeight: 800, color: '#053969' }}>
-                      <CheckCircle2 size={16} color="#0284c7" /> 3. Fazer Mini-Quiz Renshuu ou Revisão SRS
-                    </span>
-                    <ArrowRight size={15} color="#0284c7" />
-                  </button>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="aero-btn aero-btn-green"
-                  style={{ flex: 1 }}
-                  onClick={() => {
-                    playBubbleClick();
-                    onNavigate('renshuu', { mode: dueAll.length > 0 ? 'srs' : 'vocab-meaning', level: 'N5' });
-                  }}
-                >
-                  <Play size={16} /> {dueAll.length > 0 ? `Revisar ${dueAll.length} SRS Agora` : 'Iniciar Quiz Rápido'}
-                </button>
-                <button
-                  type="button"
-                  className="aero-btn aero-btn-aqua"
-                  onClick={() => {
-                    playBubbleClick();
-                    onNavigate('audicao');
-                  }}
-                >
-                  <Headphones size={16} /> Audição
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
+                <span>Revisões pendentes: <strong style={{ color: '#0072c6' }}>{dueAll.length}</strong></span>
+                <span>Etapas feitas: <strong style={{ color: '#15803d' }}>{completedStages.size}</strong></span>
               </div>
             </div>
           </div>
-
-          {/* Dataset Stats Strip */}
-          {meta && (
-            <div className="grid-4">
-              <div className="aero-card" style={{ textAlign: 'center', padding: 11 }}>
-                <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#0072c6' }}>
-                  {meta.counts.vocabN5N3.toLocaleString('pt-BR')}
-                </div>
-                <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
-                  Vocabulários N5 → N3 (PT-BR)
-                </div>
-              </div>
-              <div className="aero-card" style={{ textAlign: 'center', padding: 11 }}>
-                <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#15803d' }}>
-                  {meta.counts.kanjiN5N3.toLocaleString('pt-BR')} / {meta.counts.kanjiTotal.toLocaleString('pt-BR')}
-                </div>
-                <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
-                  Kanjis N5–N3 (2.383 no Dicionário)
-                </div>
-              </div>
-              <div className="aero-card" style={{ textAlign: 'center', padding: 11 }}>
-                <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#0284c7' }}>
-                  {meta.counts.sentencesTotal.toLocaleString('pt-BR')}
-                </div>
-                <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
-                  Frases Reais (JP-PT &amp; Furigana)
-                </div>
-              </div>
-              <div className="aero-card" style={{ textAlign: 'center', padding: 11 }}>
-                <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#1d4ed8' }}>
-                  {meta.counts.dictionaryTotal.toLocaleString('pt-BR')}
-                </div>
-                <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
-                  Palavras no Dicionário JP ↔ PT
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </section>
 
-      {/* JLPT Study Tracks N5 -> N3 */}
+      {/* CLEAN 3-LEVEL ROADMAP */}
       <section className="aero-window">
         <div className="aero-window-header">
           <div className="aero-window-title">
-            <GraduationCap size={19} color="#0077cc" />
-            Trilha de Conteúdos — Do Básico ao JLPT N3
+            <BookOpen size={18} color="#0077cc" />
+            Sua Jornada Completa: N5 → N4 → N3
           </div>
-          <button
-            type="button"
-            className="aero-btn aero-btn-glass aero-btn-sm"
-            onClick={() => {
-              playBubbleClick();
-              onNavigate('fundamentos');
-            }}
-          >
-            <Compass size={14} /> Fundamentos: Kanas, Partículas &amp; Verbos
-          </button>
+          {meta && (
+            <span className="aero-badge badge-soft">
+              {meta.counts.vocabN5N3.toLocaleString('pt-BR')} palavras • {meta.counts.kanjiN5N3} kanjis • {meta.counts.grammarTotal} gramáticas
+            </span>
+          )}
         </div>
 
         <div className="aero-window-body">
@@ -343,249 +219,124 @@ export const HomePage: React.FC<HomePageProps> = ({
             {([
               {
                 lvl: 'N5' as JlptLevel,
-                sec: 'n5' as NavSection,
-                title: 'JLPT N5 — Fundações Sólidas',
-                desc: 'Organizado em 27 lições guiadas de 25 palavras, 84 kanjis com escrita, 81 pontos gramaticais e frases reais.',
-                vocab: meta?.counts.vocabN5 ?? 674,
-                kanji: meta?.counts.kanjiN5 ?? 84,
-                grammar: meta?.counts.grammarN5 ?? 81,
-                btnCls: 'aero-btn-green',
+                title: 'N5 — Fundações',
+                desc: '68 etapas curtas com todo o vocabulário diário, 84 kanjis e 81 pontos de gramática.',
+                done: n5Done,
+                total: 68,
               },
               {
                 lvl: 'N4' as JlptLevel,
-                sec: 'n4' as NavSection,
-                title: 'JLPT N4 — Conversação Fluida',
-                desc: '26 lições guiadas + 169 kanjis + 98 gramáticas (potencial, passiva, causativa, dar/receber e keigo).',
-                vocab: meta?.counts.vocabN4 ?? 630,
-                kanji: meta?.counts.kanjiN4 ?? 169,
-                grammar: meta?.counts.grammarN4 ?? 98,
-                btnCls: 'aero-btn-aqua',
+                title: 'N4 — Conversação',
+                desc: '63 etapas curtas com +630 palavras, 169 kanjis, condicionais, passiva, causativa e keigo.',
+                done: n4Done,
+                total: 63,
               },
               {
                 lvl: 'N3' as JlptLevel,
-                sec: 'n3' as NavSection,
-                title: 'JLPT N3 — Intermediário Real',
-                desc: '67 lições guiadas + 387 kanjis + 101 expressões gramaticais essenciais para ler mangás e entender nativos.',
-                vocab: meta?.counts.vocabN3 ?? 1658,
-                kanji: meta?.counts.kanjiN3 ?? 387,
-                grammar: meta?.counts.grammarN3 ?? 101,
-                btnCls: 'aero-btn-blue',
+                title: 'N3 — Intermediário',
+                desc: '111 etapas com +1.658 palavras, 387 kanjis e 101 expressões para ler mangás e notícias.',
+                done: n3Done,
+                total: 111,
               },
-            ]).map((track) => {
-              const pct = levelMasteryPct(track.lvl);
+            ]).map((t) => {
+              const pct = Math.min(100, Math.round((t.done / t.total) * 100));
               return (
-                <div
-                  key={track.lvl}
-                  className="aero-card"
-                  style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+                <button
+                  key={t.lvl}
+                  type="button"
+                  className="aero-card interactive"
+                  style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 10 }}
+                  onClick={() => {
+                    playBubbleClick();
+                    onGoLearn(t.lvl);
+                  }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <LevelBadge level={track.lvl} />
-                    <span style={{ fontSize: '0.78rem', fontWeight: 900, color: '#0b4a78' }}>
-                      Maestria: {pct}%
+                    <LevelBadge level={t.lvl} />
+                    <span style={{ fontSize: '0.78rem', fontWeight: 900, color: '#074478' }}>
+                      {t.done}/{t.total} etapas
                     </span>
                   </div>
-                  <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 900, color: '#053563' }}>
-                    {track.title}
-                  </h3>
-                  <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--aero-ink-soft)', lineHeight: 1.5, flex: 1 }}>
-                    {track.desc}
-                  </p>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <span className="aero-badge badge-soft">{track.vocab} palavras</span>
-                    <span className="aero-badge badge-soft">{track.kanji} kanjis</span>
-                    <span className="aero-badge badge-soft">{track.grammar} gramáticas</span>
-                  </div>
-                  <MasteryTube pct={pct} variant={track.lvl === 'N5' ? 'green' : 'blue'} height={10} />
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      type="button"
-                      className={`aero-btn ${track.btnCls} aero-btn-sm`}
-                      style={{ flex: 1 }}
-                      onClick={() => {
-                        playBubbleClick();
-                        onNavigate(track.sec);
-                      }}
-                    >
-                      <BookOpen size={14} /> Estudar {track.lvl}
-                    </button>
-                    <button
-                      type="button"
-                      className="aero-btn aero-btn-glass aero-btn-sm"
-                      onClick={() => {
-                        playBubbleClick();
-                        onNavigate('renshuu', { level: track.lvl });
-                      }}
-                    >
-                      Quiz {track.lvl}
-                    </button>
-                  </div>
-                </div>
+                  <strong style={{ fontSize: '1.05rem', color: '#053563' }}>{t.title}</strong>
+                  <span style={{ fontSize: '0.84rem', color: 'var(--aero-ink-soft)', lineHeight: 1.45, flex: 1 }}>
+                    {t.desc}
+                  </span>
+                  <MasteryTube pct={pct} variant={t.lvl === 'N5' ? 'green' : 'blue'} height={9} />
+                  <span style={{ fontSize: '0.82rem', fontWeight: 900, color: '#0072c6', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    Abrir Trilha {t.lvl} <ArrowRight size={14} />
+                  </span>
+                </button>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* Renshuu Study Schedules + Studios & Backup */}
-      <div className="grid-2">
-        <section className="aero-window">
-          <div className="aero-window-header">
-            <div className="aero-window-title">
-              <Sparkles size={18} color="#16a34a" />
-              Agendas de Estudo (Estilo Renshuu)
-            </div>
-            <span className="aero-badge badge-soft">SRS Ativo</span>
-          </div>
-          <div className="aero-window-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--aero-ink-soft)' }}>
-              Cada palavra, kanji ou ponto gramatical estudado nos Cartões ou Quizzes sobe sua maestria de 0 a 10 e agenda revisões automáticas no momento certo!
-            </p>
-            {schedules.map((sc) => {
-              const itemsInSched = allSrs.filter((r) => r.kind === sc.kind && r.level === sc.level);
-              const dueInSched = itemsInSched.filter((r) => r.nextReviewAt <= Date.now()).length;
-              return (
-                <div
-                  key={sc.id}
-                  className="aero-card"
-                  style={{
-                    padding: '10px 14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    opacity: sc.active ? 1 : 0.72,
-                  }}
-                >
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <LevelBadge level={sc.level} />
-                      <strong style={{ fontSize: '0.9rem' }}>{sc.title}</strong>
-                    </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--aero-ink-muted)', marginTop: 3 }}>
-                      {itemsInSched.length} no SRS • {dueInSched} pendentes agora
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className={`aero-btn aero-btn-sm ${sc.active ? 'aero-btn-green' : 'aero-btn-glass'}`}
-                    onClick={() => {
-                      playBubbleClick();
-                      onToggleSchedule(sc.id);
-                    }}
-                  >
-                    {sc.active ? 'Ativa' : 'Ativar'}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+      {/* QUICK PRACTICE & DICTIONARY STRIP (4 CALM CARDS) */}
+      <div className="grid-4">
+        <button
+          type="button"
+          className="aero-card interactive"
+          style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6 }}
+          onClick={() => {
+            playBubbleClick();
+            onGoPractice('renshuu');
+          }}
+        >
+          <Sparkles size={20} color="#16a34a" />
+          <strong style={{ color: '#053563' }}>Treinos Estilo Renshuu</strong>
+          <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
+            10 modos de exercício, revisão espaçada e Simulado JLPT.
+          </span>
+        </button>
 
-        <section className="aero-window">
-          <div className="aero-window-header">
-            <div className="aero-window-title">
-              <Library size={18} color="#0077cc" />
-              Estúdios Especiais &amp; Backup Local
-            </div>
-          </div>
-          <div className="aero-window-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="grid-2" style={{ gap: 10 }}>
-              <div
-                className="aero-card interactive"
-                onClick={() => {
-                  playBubbleClick();
-                  onNavigate('fundamentos');
-                }}
-              >
-                <strong style={{ color: '#05447a', display: 'block', marginBottom: 4 }}>
-                  Fundamentos &amp; Conjugação
-                </strong>
-                <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                  Kanas falados, Mestre das Partículas, Contadores, Keigo e Conjugator ao vivo.
-                </span>
-              </div>
-              <div
-                className="aero-card interactive"
-                onClick={() => {
-                  playBubbleClick();
-                  onNavigate('audicao');
-                }}
-              >
-                <strong style={{ color: '#05447a', display: 'block', marginBottom: 4 }}>
-                  Estúdio de Audição (Chōkai)
-                </strong>
-                <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                  4 modos falados (frases, palavras, ditado em kana e player Aero de Shadowing!).
-                </span>
-              </div>
-              <div
-                className="aero-card interactive"
-                onClick={() => {
-                  playBubbleClick();
-                  onNavigate('leituras');
-                }}
-              >
-                <strong style={{ color: '#05447a', display: 'block', marginBottom: 4 }}>
-                  Leituras Graduadas (Dokkai)
-                </strong>
-                <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                  Textos N5–N3 com furigana alternável, áudio e questões estilo JLPT.
-                </span>
-              </div>
-              <div
-                className="aero-card interactive"
-                onClick={() => {
-                  playBubbleClick();
-                  onNavigate('dicionario');
-                }}
-              >
-                <strong style={{ color: '#05447a', display: 'block', marginBottom: 4 }}>
-                  Dicionário 22k JP ↔ PT
-                </strong>
-                <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                  Busca instantânea (ou <kbd className="aero-kbd">Ctrl+K</kbd> em qualquer tela!), conjugação inline e radicais.
-                </span>
-              </div>
-            </div>
+        <button
+          type="button"
+          className="aero-card interactive"
+          style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6 }}
+          onClick={() => {
+            playBubbleClick();
+            onGoPractice('audicao');
+          }}
+        >
+          <Headphones size={20} color="#008ca8" />
+          <strong style={{ color: '#053563' }}>Estúdio de Audição</strong>
+          <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
+            Ouvir frases, ditado em kana e repetição guiada contínua.
+          </span>
+        </button>
 
-            <div className="aero-card" style={{ padding: 12 }}>
-              <div style={{ fontSize: '0.8rem', fontWeight: 900, color: '#063d6e', marginBottom: 8 }}>
-                SALVAR / RESTAURAR SEU PROGRESSO (100% LOCAL)
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" className="aero-btn aero-btn-glass aero-btn-sm" onClick={handleExport}>
-                  <Download size={14} /> Exportar Progresso (.json)
-                </button>
-                <button
-                  type="button"
-                  className="aero-btn aero-btn-glass aero-btn-sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload size={14} /> Importar Backup
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json"
-                  onChange={handleImport}
-                  style={{ display: 'none' }}
-                />
-              </div>
-              {backupMsg && (
-                <div style={{ marginTop: 6, fontSize: '0.78rem', fontWeight: 800, color: '#15803d' }}>
-                  {backupMsg}
-                </div>
-              )}
-            </div>
+        <button
+          type="button"
+          className="aero-card interactive"
+          style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6 }}
+          onClick={() => {
+            playBubbleClick();
+            onGoPractice('leituras');
+          }}
+        >
+          <BookOpenCheck size={20} color="#0077cc" />
+          <strong style={{ color: '#053563' }}>Leituras Graduadas</strong>
+          <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
+            Textos N5–N3 com furigana, áudio e perguntas de compreensão.
+          </span>
+        </button>
 
-            {meta && (
-              <div style={{ fontSize: '0.74rem', color: 'var(--aero-ink-muted)', lineHeight: 1.5 }}>
-                <strong>Fontes abertas:</strong> {meta.sources.join(' • ')}
-              </div>
-            )}
-          </div>
-        </section>
+        <button
+          type="button"
+          className="aero-card interactive"
+          style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 6 }}
+          onClick={() => {
+            playBubbleClick();
+            onGoDictionary();
+          }}
+        >
+          <BookA size={20} color="#2563eb" />
+          <strong style={{ color: '#053563' }}>Dicionário 22k JP↔PT</strong>
+          <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
+            Busca em português/romaji/kana, conjugação e radicais.
+          </span>
+        </button>
       </div>
     </div>
   );

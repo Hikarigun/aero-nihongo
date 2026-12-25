@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BookA,
-  BookOpenCheck,
   Compass,
-  Headphones,
+  Download,
   Home,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Upload,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -16,23 +16,25 @@ import type {
   DatasetMeta,
   JlptLevel,
   KanjiItem,
+  LearnTrack,
   NavSection,
+  PracticeSubTab,
   SrsItemKind,
   SrsRecord,
-  StudySchedule,
   StudyStats,
   VocabItem,
 } from './types';
 import { loadKanjiAll, loadMeta } from './lib/dataLoader';
 import {
   addToSrsDeck,
-  loadSchedules,
+  exportAllProgress,
+  importAllProgress,
   loadSrsMap,
   loadStats,
   recordSrsAnswer,
   recordStudyProgress,
-  saveSchedules,
 } from './lib/srs';
+import { loadCompletedStages, markStageCompleted } from './lib/curriculum';
 import {
   getSpeechRate,
   playBubbleClick,
@@ -44,21 +46,21 @@ import { AeroBackdrop } from './components/AeroBackdrop';
 import { QuickDetailModal } from './components/QuickDictModal';
 import { QuickSearchModal } from './components/QuickSearchModal';
 import { HomePage } from './pages/HomePage';
-import { FundamentalsPage } from './pages/FundamentalsPage';
-import { LevelStudyPage } from './pages/LevelStudyPage';
-import { RenshuuQuizPage } from './pages/RenshuuQuizPage';
-import { ListeningStudioPage } from './pages/ListeningStudioPage';
-import { ReadingsPage } from './pages/ReadingsPage';
+import { LearnHubPage } from './pages/LearnHubPage';
+import { PracticeHubPage } from './pages/PracticeHubPage';
 import { DictionaryPage } from './pages/DictionaryPage';
 
 const THEMES: { id: AeroTheme; label: string; swatch: string }[] = [
-  { id: 'vista-sky', label: 'Vista Sky', swatch: 'linear-gradient(135deg, #38bdf8, #4ade80)' },
-  { id: 'aqua-ocean', label: 'Aqua Ocean', swatch: 'linear-gradient(135deg, #0077c8, #2ec4b6)' },
+  { id: 'vista-sky', label: 'Céu Vista', swatch: 'linear-gradient(135deg, #38bdf8, #4ade80)' },
+  { id: 'aqua-ocean', label: 'Oceano Aqua', swatch: 'linear-gradient(135deg, #0077c8, #2ec4b6)' },
   { id: 'aurora-glass', label: 'Aurora 2007', swatch: 'linear-gradient(135deg, #0ea5d6, #34d399)' },
 ];
 
 export const App: React.FC = () => {
   const [section, setSection] = useState<NavSection>('home');
+  const [learnTrack, setLearnTrack] = useState<LearnTrack>('N5');
+  const [practiceSub, setPracticeSub] = useState<PracticeSubTab>('renshuu');
+
   const [theme, setTheme] = useState<AeroTheme>(() => {
     const saved = localStorage.getItem('aeronihongo_theme') as AeroTheme | null;
     return saved && THEMES.some((t) => t.id === saved) ? saved : 'vista-sky';
@@ -69,13 +71,14 @@ export const App: React.FC = () => {
   const [voiceSpeed, setVoiceSpeed] = useState(getSpeechRate());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
-  const settingsRef = useRef<HTMLDivElement | null>(null);
+  const [backupMsg, setBackupMsg] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [meta, setMeta] = useState<DatasetMeta | null>(null);
   const [allKanjiLookup, setAllKanjiLookup] = useState<Map<string, KanjiItem>>(new Map());
   const [srsMap, setSrsMap] = useState<Record<string, SrsRecord>>(() => loadSrsMap());
   const [stats, setStats] = useState<StudyStats>(() => loadStats());
-  const [schedules, setSchedules] = useState<StudySchedule[]>(() => loadSchedules());
+  const [completedStages, setCompletedStages] = useState<Set<string>>(() => loadCompletedStages());
 
   const [quizPreset, setQuizPreset] = useState<{ level?: JlptLevel; mode?: string }>({});
   const [customQuizPool, setCustomQuizPool] = useState<{ title: string; items: VocabItem[] } | null>(null);
@@ -93,7 +96,6 @@ export const App: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  // Global Ctrl+K shortcut for Quick Search & click-outside to close settings popover
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -104,17 +106,8 @@ export const App: React.FC = () => {
         setSettingsOpen(false);
       }
     };
-    const onClickOutside = (e: MouseEvent) => {
-      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
-        setSettingsOpen(false);
-      }
-    };
     window.addEventListener('keydown', onKey);
-    window.addEventListener('mousedown', onClickOutside);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('mousedown', onClickOutside);
-    };
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const chooseTheme = (next: AeroTheme) => {
@@ -130,21 +123,30 @@ export const App: React.FC = () => {
     if (next) playBubbleClick();
   };
 
-  const handleNavigate = (next: NavSection, preset?: { level?: JlptLevel; mode?: string }) => {
+  const goSection = (next: NavSection) => {
     stopSpeech();
-    if (preset) setQuizPreset(preset);
-    if (next !== 'renshuu') setCustomQuizPool(null);
     setSection(next);
     setSettingsOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleGoLearn = (track: LearnTrack) => {
+    setLearnTrack(track);
+    goSection('aprender');
+  };
+
+  const handleGoPractice = (sub: PracticeSubTab, preset?: { level?: JlptLevel; mode?: string }) => {
+    setPracticeSub(sub);
+    if (preset) setQuizPreset(preset);
+    setCustomQuizPool(null);
+    goSection('praticar');
+  };
+
   const handleStartLessonQuiz = (title: string, items: VocabItem[], level: JlptLevel) => {
-    stopSpeech();
+    setPracticeSub('renshuu');
     setQuizPreset({ level, mode: 'vocab-meaning' });
     setCustomQuizPool({ title, items });
-    setSection('renshuu');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goSection('praticar');
   };
 
   const handleAddSrs = (item: {
@@ -176,18 +178,38 @@ export const App: React.FC = () => {
     setStats((prev) => recordStudyProgress(prev, correct, total, xp, completed));
   };
 
-  const handleToggleSchedule = (id: string) => {
-    setSchedules((prev) => {
-      const next = prev.map((s) => (s.id === id ? { ...s, active: !s.active } : s));
-      saveSchedules(next);
-      return next;
-    });
+  const handleCompleteStage = (stageId: string) => {
+    setCompletedStages(markStageCompleted(stageId));
   };
 
-  const handleReloadStorage = () => {
-    setSrsMap(loadSrsMap());
-    setStats(loadStats());
-    setSchedules(loadSchedules());
+  const handleExport = () => {
+    playBubbleClick();
+    const blob = new Blob([exportAllProgress()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aeronihongo-progresso-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setBackupMsg('Progresso salvo em arquivo JSON!');
+  };
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const ok = importAllProgress(String(reader.result || ''));
+      if (ok) {
+        setSrsMap(loadSrsMap());
+        setStats(loadStats());
+        setCompletedStages(loadCompletedStages());
+        setBackupMsg('Progresso restaurado com sucesso!');
+      } else {
+        setBackupMsg('Arquivo inválido.');
+      }
+    };
+    reader.readAsText(file);
   };
 
   return (
@@ -195,13 +217,13 @@ export const App: React.FC = () => {
       <AeroBackdrop theme={theme} bubblesEnabled={bubblesOn} />
 
       <div className="aero-app-shell">
-        {/* Frutiger Aero 2000s Sticky Glass Topbar */}
+        {/* Clean 4-Destination Frutiger Aero Topbar */}
         <header className="aero-topbar">
           <div
             className="aero-brand"
             onClick={() => {
               playBubbleClick();
-              handleNavigate('home');
+              goSection('home');
             }}
           >
             <div className="aero-brand-orb">
@@ -209,7 +231,7 @@ export const App: React.FC = () => {
             </div>
             <div>
               <div className="aero-brand-title">AeroNihongo</div>
-              <div className="aero-brand-sub">Estúdio Japonês N5 → N3</div>
+              <div className="aero-brand-sub">Japonês Progressivo • N5 → N3</div>
             </div>
           </div>
 
@@ -219,100 +241,43 @@ export const App: React.FC = () => {
               className={`aero-nav-btn ${section === 'home' ? 'active' : ''}`}
               onClick={() => {
                 playBubbleClick();
-                handleNavigate('home');
+                goSection('home');
               }}
             >
-              <Home size={14} /> Início
+              <Home size={15} /> Hoje
             </button>
             <button
               type="button"
-              className={`aero-nav-btn ${section === 'fundamentos' ? 'active' : ''}`}
+              className={`aero-nav-btn level-n5 ${section === 'aprender' ? 'active' : ''}`}
               onClick={() => {
                 playBubbleClick();
-                handleNavigate('fundamentos');
+                goSection('aprender');
               }}
             >
-              <Compass size={14} /> Fundamentos
-            </button>
-
-            <span className="aero-nav-divider" aria-hidden="true" />
-
-            <button
-              type="button"
-              className={`aero-nav-btn level-n5 ${section === 'n5' ? 'active' : ''}`}
-              onClick={() => {
-                playBubbleClick();
-                handleNavigate('n5');
-              }}
-            >
-              N5
+              <Compass size={15} /> Aprender
             </button>
             <button
               type="button"
-              className={`aero-nav-btn level-n4 ${section === 'n4' ? 'active' : ''}`}
+              className={`aero-nav-btn ${section === 'praticar' ? 'active' : ''}`}
               onClick={() => {
                 playBubbleClick();
-                handleNavigate('n4');
+                goSection('praticar');
               }}
             >
-              N4
-            </button>
-            <button
-              type="button"
-              className={`aero-nav-btn level-n3 ${section === 'n3' ? 'active' : ''}`}
-              onClick={() => {
-                playBubbleClick();
-                handleNavigate('n3');
-              }}
-            >
-              N3
-            </button>
-
-            <span className="aero-nav-divider" aria-hidden="true" />
-
-            <button
-              type="button"
-              className={`aero-nav-btn ${section === 'renshuu' ? 'active' : ''}`}
-              onClick={() => {
-                playBubbleClick();
-                handleNavigate('renshuu');
-              }}
-            >
-              <Sparkles size={14} /> Testes Renshuu
-            </button>
-            <button
-              type="button"
-              className={`aero-nav-btn ${section === 'audicao' ? 'active' : ''}`}
-              onClick={() => {
-                playBubbleClick();
-                handleNavigate('audicao');
-              }}
-            >
-              <Headphones size={14} /> Audição
-            </button>
-            <button
-              type="button"
-              className={`aero-nav-btn ${section === 'leituras' ? 'active' : ''}`}
-              onClick={() => {
-                playBubbleClick();
-                handleNavigate('leituras');
-              }}
-            >
-              <BookOpenCheck size={14} /> Leituras
+              <Sparkles size={15} /> Praticar
             </button>
             <button
               type="button"
               className={`aero-nav-btn ${section === 'dicionario' ? 'active' : ''}`}
               onClick={() => {
                 playBubbleClick();
-                handleNavigate('dicionario');
+                goSection('dicionario');
               }}
             >
-              <BookA size={14} /> Dicionário
+              <BookA size={15} /> Dicionário
             </button>
           </nav>
 
-          {/* Clean, Labeled Utility Controls */}
           <div className="aero-controls">
             <button
               type="button"
@@ -321,7 +286,7 @@ export const App: React.FC = () => {
                 playBubbleClick();
                 setQuickSearchOpen(true);
               }}
-              title="Busca rápida universal no dicionário (Ctrl+K)"
+              title="Busca rápida no dicionário (Ctrl+K)"
             >
               <Search size={13} /> Buscar <kbd className="aero-kbd">Ctrl+K</kbd>
             </button>
@@ -333,24 +298,23 @@ export const App: React.FC = () => {
                 playBubbleClick();
                 setShowFurigana((f) => !f);
               }}
-              title="Exibir ou ocultar furigana (leitura em hiragana sobre os kanjis)"
+              title="Mostrar ou ocultar leitura (furigana) acima dos kanjis"
             >
-              Furigana {showFurigana ? 'ON' : 'OFF'}
+              Furigana: {showFurigana ? 'Sim' : 'Não'}
             </button>
 
-            <div className="aero-settings-wrap">
-              <button
-                type="button"
-                className={`aero-icon-pill ${settingsOpen ? 'on' : ''}`}
-                onClick={() => {
-                  playBubbleClick();
-                  setSettingsOpen((o) => !o);
-                }}
-                title="Ajustes de tema, som, bolhas e voz"
-              >
-                <SlidersHorizontal size={13} /> Ajustes
-              </button>
-            </div>
+            <button
+              type="button"
+              className={`aero-icon-pill ${settingsOpen ? 'on' : ''}`}
+              onClick={() => {
+                playBubbleClick();
+                setBackupMsg('');
+                setSettingsOpen((o) => !o);
+              }}
+              title="Ajustes de tema, som, voz e progresso"
+            >
+              <SlidersHorizontal size={13} /> Ajustes
+            </button>
           </div>
         </header>
 
@@ -361,25 +325,24 @@ export const App: React.FC = () => {
               meta={meta}
               srsMap={srsMap}
               stats={stats}
-              schedules={schedules}
-              onToggleSchedule={handleToggleSchedule}
-              onNavigate={handleNavigate}
-              onReloadStorage={handleReloadStorage}
+              completedStages={completedStages}
+              onGoLearn={handleGoLearn}
+              onGoPractice={handleGoPractice}
+              onGoDictionary={() => goSection('dicionario')}
             />
           )}
 
-          {section === 'fundamentos' && (
-            <FundamentalsPage showFurigana={showFurigana} onNavigate={handleNavigate} />
-          )}
-
-          {(section === 'n5' || section === 'n4' || section === 'n3') && (
-            <LevelStudyPage
-              level={section.toUpperCase() as JlptLevel}
+          {section === 'aprender' && (
+            <LearnHubPage
+              track={learnTrack}
+              onChangeTrack={setLearnTrack}
+              completedStages={completedStages}
+              onCompleteStage={handleCompleteStage}
               showFurigana={showFurigana}
               srsMap={srsMap}
               onAddSrs={handleAddSrs}
               onRecordSrs={handleRecordSrs}
-              onGainXp={(c, t, xp) => handleGainXp(c, t, xp, false)}
+              onGainXp={handleGainXp}
               onInspectVocab={(v) => {
                 setInspectKanji(null);
                 setInspectVocab(v);
@@ -389,36 +352,22 @@ export const App: React.FC = () => {
                 setInspectKanji(k);
               }}
               onStartLessonQuiz={handleStartLessonQuiz}
-              onNavigate={handleNavigate}
+              onGoPractice={handleGoPractice}
             />
           )}
 
-          {section === 'renshuu' && (
-            <RenshuuQuizPage
-              initialLevel={quizPreset.level}
-              initialMode={quizPreset.mode}
-              customVocabPool={customQuizPool}
+          {section === 'praticar' && (
+            <PracticeHubPage
+              subTab={practiceSub}
+              onChangeSubTab={setPracticeSub}
+              preset={quizPreset}
+              customQuizPool={customQuizPool}
               onClearCustomPool={() => setCustomQuizPool(null)}
               showFurigana={showFurigana}
               srsMap={srsMap}
-              onRecordSrs={handleRecordSrs}
-              onFinishSession={handleGainXp}
-            />
-          )}
-
-          {section === 'audicao' && (
-            <ListeningStudioPage
-              initialLevel={quizPreset.level}
-              srsMap={srsMap}
               onAddSrs={handleAddSrs}
-              onGainXp={(c, t, xp) => handleGainXp(c, t, xp, false)}
-            />
-          )}
-
-          {section === 'leituras' && (
-            <ReadingsPage
-              showFurigana={showFurigana}
-              onGainXp={(c, t, xp) => handleGainXp(c, t, xp, false)}
+              onRecordSrs={handleRecordSrs}
+              onGainXp={handleGainXp}
             />
           )}
 
@@ -435,22 +384,21 @@ export const App: React.FC = () => {
         </main>
 
         <footer className="aero-footer">
-          AeroNihongo — Estúdio Frutiger Aero de Japonês (N5 → N3) • Dados abertos: OpenJLPT (CC-BY-SA-4.0), JMdict / KANJIDIC2 / KRADFILE (EDRDG) e Tatoeba/OPUS (CC-BY 2.0 FR)
+          AeroNihongo — Estúdio Frutiger Aero de Japonês (N5 → N3) • 100% Português e Japonês • Dados abertos: OpenJLPT, JMdict / KANJIDIC2 / KRADFILE e Tatoeba
         </footer>
       </div>
 
-      {/* Global Settings Modal/Drawer outside sticky header so backdrop-filter never clips it */}
+      {/* Settings Modal (cleanly outside sticky header) */}
       {settingsOpen && (
         <div className="aero-modal-overlay" onClick={() => setSettingsOpen(false)}>
           <div
-            ref={settingsRef}
             className="aero-popover"
-            style={{ position: 'relative', right: 'auto', top: 'auto', width: 'min(380px, 94vw)' }}
+            style={{ position: 'relative', right: 'auto', top: 'auto', width: 'min(400px, 94vw)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 900, fontSize: '1rem', color: '#053969' }}>
-                Preferências AeroNihongo
+              <span style={{ fontWeight: 900, fontSize: '1.02rem', color: '#053969' }}>
+                Ajustes do AeroNihongo
               </span>
               <button
                 type="button"
@@ -514,7 +462,7 @@ export const App: React.FC = () => {
 
             <div>
               <div style={{ fontSize: '0.72rem', fontWeight: 900, color: 'var(--aero-ink-muted)', marginBottom: 4 }}>
-                VELOCIDADE PADRÃO DA VOZ JAPONESA
+                VELOCIDADE DA VOZ JAPONESA
               </div>
               <select
                 className="aero-select"
@@ -533,6 +481,36 @@ export const App: React.FC = () => {
               </select>
             </div>
 
+            <div style={{ borderTop: '1px dashed rgba(0, 128, 200, 0.25)', paddingTop: 10 }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 900, color: 'var(--aero-ink-muted)', marginBottom: 6 }}>
+                SALVAR / RESTAURAR SEU PROGRESSO
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="aero-btn aero-btn-glass aero-btn-sm" onClick={handleExport}>
+                  <Download size={13} /> Exportar (.json)
+                </button>
+                <button
+                  type="button"
+                  className="aero-btn aero-btn-glass aero-btn-sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload size={13} /> Importar
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  onChange={handleImport}
+                  style={{ display: 'none' }}
+                />
+              </div>
+              {backupMsg && (
+                <div style={{ marginTop: 6, fontSize: '0.78rem', fontWeight: 800, color: '#15803d' }}>
+                  {backupMsg}
+                </div>
+              )}
+            </div>
+
             <div
               style={{
                 padding: 10,
@@ -544,7 +522,7 @@ export const App: React.FC = () => {
               }}
             >
               <strong>Atalhos úteis:</strong> <kbd className="aero-kbd">Ctrl+K</kbd> Busca rápida •{' '}
-              <kbd className="aero-kbd">1–4</kbd> Responder quiz • <kbd className="aero-kbd">R</kbd> Repetir áudio •{' '}
+              <kbd className="aero-kbd">1–4</kbd> Responder • <kbd className="aero-kbd">R</kbd> Repetir áudio •{' '}
               <kbd className="aero-kbd">H</kbd> Dica • <kbd className="aero-kbd">Espaço</kbd> Virar cartão •{' '}
               <kbd className="aero-kbd">Enter</kbd> Avançar
             </div>

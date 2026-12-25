@@ -117,8 +117,7 @@ function capitalizeFirst(s: string): string {
 }
 
 function formatVocabOption(v: VocabItem): string {
-  const src = v.pt.length ? v.pt : v.en;
-  const clean = src.slice(0, 2).map((s) => s.trim()).filter(Boolean);
+  const clean = v.pt.slice(0, 2).map((s) => s.trim()).filter(Boolean);
   return capitalizeFirst(clean.join('; '));
 }
 
@@ -326,9 +325,9 @@ export const RenshuuQuizPage: React.FC<RenshuuQuizPageProps> = ({
         answerType: 'mcq',
         options: shuffle([correct, ...distractors]),
         correctAnswer: correct,
-        explanationPt: `${v.w} (${v.r} — ${v.rm}): ${(v.pt.length ? v.pt : v.en).join('; ')}`,
+        explanationPt: `${v.w} (${v.r} — ${v.rm}): ${v.pt.join('; ')}`,
         exampleFg: ex?.fg,
-        examplePt: ex?.pt || ex?.en,
+        examplePt: ex?.pt,
         srsTarget: { kind: 'vocab', id: v.id, level: v.lvl, label: v.w, sublabel: v.r, meaning: correct },
       };
     };
@@ -355,7 +354,7 @@ export const RenshuuQuizPage: React.FC<RenshuuQuizPageProps> = ({
         acceptedAnswers: [v.r, v.rm.toLowerCase()],
         explanationPt: `${v.w} lê-se 「${v.r}」 (${v.rm}) — ${mean}.`,
         exampleFg: ex?.fg,
-        examplePt: ex?.pt || ex?.en,
+        examplePt: ex?.pt,
         srsTarget: { kind: 'vocab', id: v.id, level: v.lvl, label: v.w, sublabel: v.r, meaning: mean },
       };
     };
@@ -385,13 +384,13 @@ export const RenshuuQuizPage: React.FC<RenshuuQuizPageProps> = ({
         correctAnswer: correct,
         explanationPt: `「${mean}」 em japonês é ${v.w} (${v.r} — ${v.rm}).`,
         exampleFg: ex?.fg,
-        examplePt: ex?.pt || ex?.en,
+        examplePt: ex?.pt,
         srsTarget: { kind: 'vocab', id: v.id, level: v.lvl, label: v.w, sublabel: v.r, meaning: mean },
       };
     };
 
     const makeKanjiQ = (k: KanjiItem): QuizQuestion => {
-      const ptMeaning = capitalizeFirst((k.pt.length ? k.pt : k.en).slice(0, 3).join(', '));
+      const ptMeaning = capitalizeFirst(k.pt.slice(0, 3).join(', '));
       const askReading = Math.random() < 0.45 && (k.on.length > 0 || k.kun.length > 0);
       if (askReading) {
         const reading = k.on[0] || k.kun[0].replace(/[-.]/g, '');
@@ -420,7 +419,7 @@ export const RenshuuQuizPage: React.FC<RenshuuQuizPageProps> = ({
         kPool,
         allKanji,
         ptMeaning,
-        (x) => capitalizeFirst((x.pt.length ? x.pt : x.en).slice(0, 2).join(', '))
+        (x) => capitalizeFirst(x.pt.slice(0, 2).join(', '))
       );
       return {
         id: `km-${k.c}-${Math.random().toString(36).slice(2, 6)}`,
@@ -527,7 +526,7 @@ export const RenshuuQuizPage: React.FC<RenshuuQuizPageProps> = ({
       if (tokens.length < 3) return null;
       return {
         id: `sc-${s.id}-${Math.random().toString(36).slice(2, 5)}`,
-        modeTag: 'Montar Frase (Renshuu Builder)',
+        modeTag: 'Montar Frase (Blocos)',
         level: s.lvl,
         promptMain: s.pt,
         promptSub: 'Clique nos blocos japoneses na ordem correta:',
@@ -778,7 +777,7 @@ export const RenshuuQuizPage: React.FC<RenshuuQuizPageProps> = ({
       { id: 'particles', title: 'Partículas em Frases Reais', desc: 'Lacunas verificadas de は/が/を/に/で/へ/と/の/も/から/まで com furigana e explicação!', tag: 'Partículas' },
       { id: 'grammar', title: 'Gramática JLPT (280 Pontos)', desc: 'Reconheça padrões e estruturas gramaticais oficiais N5, N4 e N3.', tag: 'Gramática' },
       { id: 'conjugation', title: 'Treino de Conjugação', desc: 'Verbos Godan/Ichidan/Irregulares e adjetivos (ます, て, ない, た, potencial...).', tag: 'Verbos' },
-      { id: 'scramble', title: 'Montar Frases (Builder)', desc: 'Ordene os blocos japoneses a partir da tradução PT igual ao Renshuu!', tag: 'Frases' },
+      { id: 'scramble', title: 'Montar Frases (Blocos)', desc: 'Ordene os blocos japoneses a partir da tradução em português!', tag: 'Frases' },
       { id: 'jlpt-mock', title: 'Simulado Oficial JLPT (25q)', desc: 'Prova cronometrada estilo JLPT (Vocab + Kanji + Gramática + Audição) nota 0–180!', tag: 'Exame' },
     ];
 
@@ -1133,7 +1132,7 @@ export const RenshuuQuizPage: React.FC<RenshuuQuizPageProps> = ({
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {combo >= 2 && <span className="aero-badge badge-n5">Combo ×{combo}!</span>}
+          {combo >= 2 && <span className="aero-badge badge-n5">Sequência ×{combo}!</span>}
           {mockSecondsLeft !== null && (
             <span className="aero-badge badge-n3">
               <Clock size={12} /> {formatTime(mockSecondsLeft)}

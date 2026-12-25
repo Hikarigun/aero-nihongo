@@ -13,11 +13,11 @@ import { loadAllN5N3Vocab } from '../lib/dataLoader';
 import { playBubbleClick, speakJapanese } from '../lib/audio';
 import { FuriganaText } from '../lib/furigana';
 import { LevelBadge } from '../components/MasteryMeter';
-import type { NavSection, VocabItem } from '../types';
+import type { VocabItem } from '../types';
 
 interface FundamentalsPageProps {
   showFurigana: boolean;
-  onNavigate: (section: NavSection, quizPreset?: { mode?: string }) => void;
+  onGoPractice: (mode: string) => void;
 }
 
 type FundTab = 'roteiro' | 'kanas' | 'particulas' | 'conjugador' | 'contadores';
@@ -37,7 +37,7 @@ const SAMPLE_VERBS: { w: string; r: string; pt: string; cls: WordClass }[] = [
   { w: '静か', r: 'しずか', pt: 'silencioso', cls: 'adj-na' },
 ];
 
-export const FundamentalsPage: React.FC<FundamentalsPageProps> = ({ showFurigana, onNavigate }) => {
+export const FundamentalsPage: React.FC<FundamentalsPageProps> = ({ showFurigana, onGoPractice }) => {
   const [tab, setTab] = useState<FundTab>('roteiro');
   const [kanaMode, setKanaMode] = useState<'both' | 'hira' | 'kata'>('both');
   const [selectedWord, setSelectedWord] = useState<{ w: string; r: string; pt: string; cls: WordClass }>(
@@ -68,7 +68,7 @@ export const FundamentalsPage: React.FC<FundamentalsPageProps> = ({ showFurigana
         results.push({
           w: v.w,
           r: v.r,
-          pt: (v.pt[0] || v.en[0] || '').slice(0, 40),
+          pt: (v.pt[0] || '').slice(0, 40),
           cls,
           lvl: v.lvl,
         });
@@ -97,7 +97,7 @@ export const FundamentalsPage: React.FC<FundamentalsPageProps> = ({ showFurigana
                 ['roteiro', 'Estrutura & Roteiro'],
                 ['kanas', 'Kanas Falados'],
                 ['particulas', 'Mestre das Partículas'],
-                ['conjugador', 'Verbos & Conjugator'],
+                ['conjugador', 'Verbos & Conjugador'],
                 ['contadores', 'Contadores & Keigo'],
               ] as [FundTab, string][]
             ).map(([id, label]) => (
@@ -346,10 +346,10 @@ export const FundamentalsPage: React.FC<FundamentalsPageProps> = ({ showFurigana
                   className="aero-btn aero-btn-green aero-btn-sm"
                   onClick={() => {
                     playBubbleClick();
-                    onNavigate('renshuu', { mode: 'particles' });
+                    onGoPractice('particles');
                   }}
                 >
-                  Praticar Quiz de Partículas Agora
+                  Praticar Partículas Agora
                 </button>
               </div>
 
@@ -449,7 +449,7 @@ export const FundamentalsPage: React.FC<FundamentalsPageProps> = ({ showFurigana
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
                   <div>
                     <h3 style={{ margin: 0, color: '#053969' }}>
-                      Conjugator Interativo ao Vivo (Qualquer Verbo ou Adjetivo N5–N3!)
+                      Conjugador Interativo ao Vivo (Qualquer Verbo ou Adjetivo N5–N3!)
                     </h3>
                     <div style={{ fontSize: '0.8rem', color: 'var(--aero-ink-muted)' }}>
                       Clique em um exemplo abaixo ou pesquise entre centenas de verbos e adjetivos reais do banco de dados:
@@ -458,9 +458,9 @@ export const FundamentalsPage: React.FC<FundamentalsPageProps> = ({ showFurigana
                   <button
                     type="button"
                     className="aero-btn aero-btn-green aero-btn-sm"
-                    onClick={() => onNavigate('renshuu', { mode: 'conjugation' })}
+                    onClick={() => onGoPractice('conjugation')}
                   >
-                    Treinar Conjugação no Quiz
+                    Treinar Conjugação Agora
                   </button>
                 </div>
 

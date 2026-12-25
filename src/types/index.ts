@@ -4,36 +4,33 @@ export type AnyJlptLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
 export interface VocabExample {
   ja: string;
   fg: string;
-  en: string;
-  pt?: string;
+  pt: string;
 }
 
 export interface VocabItem {
   id: string;
-  w: string;       // word (kanji or kana)
-  r: string;       // reading (kana)
+  w: string;       // palavra (kanji ou kana)
+  r: string;       // leitura (kana)
   rm: string;      // romaji
-  pt: string[];    // Portuguese meanings
-  en: string[];    // English meanings
+  pt: string[];    // significados em português
   lvl: JlptLevel;
-  pos: string[];   // part of speech codes
+  pos: string[];   // classe gramatical
   ex: VocabExample[];
 }
 
 export interface KanjiItem {
-  c: string;       // kanji character
+  c: string;
   lvl: AnyJlptLevel;
-  s: number;       // stroke count
-  g: number | null; // school grade
-  f: number | null; // frequency rank
-  rad: string;     // main radical
+  s: number;
+  g: number | null;
+  f: number | null;
+  rad: string;
   rn: number | null;
-  parts: string[]; // kradfile radical components
-  on: string[];    // onyomi
-  kun: string[];   // kunyomi
-  pt: string[];    // Portuguese meanings
-  en: string[];    // English meanings
-  words: string[]; // example compound words
+  parts: string[];
+  on: string[];
+  kun: string[];
+  pt: string[];
+  words: string[];
 }
 
 export interface GrammarExample {
@@ -57,20 +54,12 @@ export interface GrammarItem {
 export interface SentencePt {
   id: string;
   ja: string;
+  fg?: string;
   pt: string;
   lvl: 'N5' | 'N4' | 'N3' | 'N2+';
 }
 
-export interface SentenceFurigana {
-  id: string;
-  ja: string;
-  fg: string;
-  en: string;
-  lvl: JlptLevel;
-  w: string;
-}
-
-/** Compact tuple: [word, reading, ptMeanings, enMeanings, jlptLevel, posShort] */
+/** Tupla compacta: [palavra, leitura, portugues, reservado, nivelJlpt, classe] */
 export type DictionaryTuple = [string, string, string, string, string, string];
 
 export interface DatasetMeta {
@@ -99,39 +88,32 @@ export interface DatasetMeta {
 
 export type AeroTheme = 'vista-sky' | 'aqua-ocean' | 'aurora-glass';
 
-export type NavSection =
-  | 'home'
-  | 'fundamentos'
-  | 'n5'
-  | 'n4'
-  | 'n3'
-  | 'renshuu'
-  | 'audicao'
-  | 'leituras'
-  | 'dicionario';
+export type NavSection = 'home' | 'aprender' | 'praticar' | 'dicionario';
+export type LearnTrack = 'base' | JlptLevel;
+export type PracticeSubTab = 'renshuu' | 'audicao' | 'leituras';
 
 export type SrsItemKind = 'vocab' | 'kanji' | 'grammar';
 
 export interface SrsRecord {
-  key: string;         // `${kind}:${id}`
+  key: string;
   kind: SrsItemKind;
   level: string;
   label: string;
   sublabel: string;
   meaning: string;
-  mastery: number;     // 0..10 Renshuu-style mastery bar
-  ease: number;        // SM-2 ease factor
+  mastery: number;
+  ease: number;
   intervalDays: number;
   reps: number;
   lapses: number;
-  nextReviewAt: number; // epoch ms
+  nextReviewAt: number;
   lastReviewedAt: number;
 }
 
 export interface StudyStats {
   xp: number;
   streak: number;
-  lastStudyDate: string; // YYYY-MM-DD
+  lastStudyDate: string;
   totalAnswered: number;
   totalCorrect: number;
   listeningMinutes: number;

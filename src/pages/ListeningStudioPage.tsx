@@ -59,7 +59,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 function vocabMean(v: VocabItem): string {
-  const s = (v.pt.length ? v.pt : v.en).slice(0, 2).join('; ');
+  const s = v.pt.slice(0, 2).join('; ');
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
 }
 
@@ -273,7 +273,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
         <div className="aero-window-header">
           <div className="aero-window-title">
             <Headphones size={19} color="#008ca8" />
-            Estúdio de Audição (Chōkai) &amp; Shadowing Frutiger Aero
+            Estúdio de Audição (Chōkai) e Repetição Guiada
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             {streak >= 2 && <span className="aero-badge badge-n5">Sequência ×{streak}!</span>}
@@ -314,7 +314,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
                   ['sentence-quiz', '1. Ouvir Frase'],
                   ['vocab-quiz', '2. Ouvir Palavra'],
                   ['dictation', '3. Ditado em Kana'],
-                  ['shadowing', '4. Player Shadowing'],
+                  ['shadowing', '4. Repetição Guiada (Eco)'],
                 ] as [ListenMode, string][]
               ).map(([id, label]) => (
                 <button
@@ -382,7 +382,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
               <div className="aero-player-deck" style={{ textAlign: 'center' }}>
                 <div className="aero-lcd-screen" style={{ marginBottom: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', opacity: 0.85 }}>
-                    <span>AERO CHŌKAI DECK • {mode === 'sentence-quiz' ? 'COMPREENSÃO DE FRASE' : 'COMPREENSÃO DE PALAVRA'}</span>
+                    <span>ESTÚDIO DE AUDIÇÃO AERO • {mode === 'sentence-quiz' ? 'COMPREENSÃO DE FRASE' : 'COMPREENSÃO DE PALAVRA'}</span>
                     {isSpeaking && <span className="aero-speaking-pulse">♪ Reproduzindo...</span>}
                   </div>
                   <div className="jp-text" style={{ fontSize: '1.5rem', fontWeight: 900, marginTop: 10, minHeight: 42 }}>
@@ -567,7 +567,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <LevelBadge level={activeShadow.lvl} />
                     <strong style={{ color: '#053969' }}>
-                      Aero Shadowing Player — Faixa {(shadowIdx % sentPool.length) + 1} de {sentPool.length}
+                      Reprodutor de Repetição Guiada — Faixa {(shadowIdx % sentPool.length) + 1} de {sentPool.length}
                     </strong>
                     {isSpeaking && <span className="aero-badge badge-n4">♪ Falando</span>}
                   </div>
@@ -623,7 +623,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
                     }}
                   >
                     {shadowPlaying ? <Pause size={18} /> : <Play size={18} />}
-                    {shadowPlaying ? 'Pausar Shadowing' : 'Iniciar Playlist Contínua'}
+                    {shadowPlaying ? 'Pausar Repetição' : 'Iniciar Lista Contínua'}
                   </button>
                   <button
                     type="button"

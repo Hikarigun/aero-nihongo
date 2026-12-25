@@ -18,8 +18,6 @@ import type {
   GrammarItem,
   JlptLevel,
   KanjiItem,
-  NavSection,
-  SentenceFurigana,
   SentencePt,
   SrsItemKind,
   SrsRecord,
@@ -28,7 +26,6 @@ import type {
 import {
   loadGrammarAll,
   loadKanjiAll,
-  loadSentencesFurigana,
   loadSentencesPt,
   loadVocab,
   translatePos,
@@ -65,7 +62,7 @@ interface LevelStudyPageProps {
   onInspectVocab: (v: VocabItem) => void;
   onInspectKanji: (k: KanjiItem) => void;
   onStartLessonQuiz: (title: string, items: VocabItem[], level: JlptLevel) => void;
-  onNavigate: (section: NavSection, quizPreset?: { level?: JlptLevel; mode?: string }) => void;
+  onGoPractice: (sub: 'renshuu' | 'audicao' | 'leituras', preset?: { level?: JlptLevel; mode?: string }) => void;
 }
 
 type StudySubTab = 'vocab' | 'kanji' | 'grammar' | 'sentences';
@@ -73,7 +70,7 @@ type StudySubTab = 'vocab' | 'kanji' | 'grammar' | 'sentences';
 const LEVEL_INTRO: Record<JlptLevel, { subtitle: string; goal: string }> = {
   N5: {
     subtitle: 'JLPT N5 — Base Essencial do Japonês',
-    goal: 'Escolha uma Lição de 25 palavras, estude nos Cartões Interativos (Flashcards) e faça o Quiz da própria lição!',
+    goal: 'Escolha uma Lição de 25 palavras, estude nos Cartões Interativos e pratique a própria lição!',
   },
   N4: {
     subtitle: 'JLPT N4 — Conversação e Gramática Dinâmica',
@@ -97,7 +94,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
   onInspectVocab,
   onInspectKanji,
   onStartLessonQuiz,
-  onNavigate,
+  onGoPractice,
 }) => {
   const [subTab, setSubTab] = useState<StudySubTab>('vocab');
   const [loading, setLoading] = useState(true);
@@ -105,14 +102,12 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
   const [kanjis, setKanjis] = useState<KanjiItem[]>([]);
   const [grammar, setGrammar] = useState<GrammarItem[]>([]);
   const [sentencesPt, setSentencesPt] = useState<SentencePt[]>([]);
-  const [sentencesFg, setSentencesFg] = useState<SentenceFurigana[]>([]);
 
   const [query, setQuery] = useState('');
-  const [lessonIdx, setLessonIdx] = useState<number>(1); // 0 = All, 1..N = Lição 1..N (25 items each!)
+  const [lessonIdx, setLessonIdx] = useState<number>(1);
   const [posFilter, setPosFilter] = useState<string>('all');
   const [srsFilter, setSrsFilter] = useState<'all' | 'new' | 'learning' | 'mastered'>('all');
   const [kanjiSort, setKanjiSort] = useState<'freq' | 'strokes' | 'grade'>('freq');
-  const [sentSource, setSentSource] = useState<'pt' | 'furigana'>('pt');
   const [hideTranslation, setHideTranslation] = useState(false);
   const [page, setPage] = useState(1);
   const [flashcardOpen, setFlashcardOpen] = useState(false);
@@ -129,15 +124,13 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
       loadKanjiAll(),
       loadGrammarAll(),
       loadSentencesPt(),
-      loadSentencesFurigana(),
     ])
-      .then(([v, kAll, gAll, sPt, sFg]) => {
+      .then(([v, kAll, gAll, sPt]) => {
         if (!active) return;
         setVocab(v);
         setKanjis(kAll.filter((k) => k.lvl === level));
         setGrammar(gAll.filter((g) => g.level === level));
         setSentencesPt(sPt.filter((s) => s.lvl === level));
-        setSentencesFg(sFg.filter((s) => s.lvl === level));
         setLoading(false);
       })
       .catch(() => {
@@ -150,7 +143,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
 
   useEffect(() => {
     setPage(1);
-  }, [subTab, query, lessonIdx, posFilter, srsFilter, kanjiSort, sentSource]);
+  }, [subTab, query, lessonIdx, posFilter, srsFilter, kanjiSort]);
 
   const totalLessons = Math.max(1, Math.ceil(vocab.length / LESSON_SIZE));
 
@@ -179,8 +172,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
         v.w.includes(q) ||
         v.r.includes(q) ||
         v.rm.toLowerCase().includes(q) ||
-        v.pt.some((p) => p.toLowerCase().includes(q)) ||
-        v.en.some((e) => e.toLowerCase().includes(q))
+        v.pt.some((p) => p.toLowerCase().includes(q))
       );
     });
   }, [vocab, query, lessonIdx, posFilter, srsFilter, srsMap]);
@@ -195,8 +187,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
         k.parts.some((p) => p.includes(q)) ||
         k.on.some((o) => o.toLowerCase().includes(q)) ||
         k.kun.some((ku) => ku.toLowerCase().includes(q)) ||
-        k.pt.some((p) => p.toLowerCase().includes(q)) ||
-        k.en.some((e) => e.toLowerCase().includes(q))
+        k.pt.some((p) => p.toLowerCase().includes(q))
       );
     });
     return [...list].sort((a, b) => {
@@ -222,15 +213,10 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
 
   const filteredSentences = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (sentSource === 'pt') {
-      return sentencesPt.filter(
-        (s) => !q || s.ja.includes(q) || s.pt.toLowerCase().includes(q)
-      );
-    }
-    return sentencesFg.filter(
-      (s) => !q || s.ja.includes(q) || s.en.toLowerCase().includes(q) || s.w.includes(q)
+    return sentencesPt.filter(
+      (s) => !q || s.ja.includes(q) || s.pt.toLowerCase().includes(q)
     );
-  }, [sentSource, sentencesPt, sentencesFg, query]);
+  }, [sentencesPt, query]);
 
   const activeTotal =
     subTab === 'vocab'
@@ -275,17 +261,17 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
               className="aero-btn aero-btn-green aero-btn-sm"
               onClick={() => {
                 playBubbleClick();
-                onNavigate('renshuu', { level });
+                onGoPractice('renshuu', { level });
               }}
             >
-              <Play size={14} /> Quiz Geral {level}
+              <Play size={14} /> Treino Geral {level}
             </button>
             <button
               type="button"
               className="aero-btn aero-btn-aqua aero-btn-sm"
               onClick={() => {
                 playBubbleClick();
-                onNavigate('audicao', { level });
+                onGoPractice('audicao', { level });
               }}
             >
               <Headphones size={14} /> Audição {level}
@@ -348,7 +334,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
                   setSubTab('sentences');
                 }}
               >
-                <MessageSquareText size={15} /> Frases ({sentencesPt.length + sentencesFg.length})
+                <MessageSquareText size={15} /> Frases JP↔PT ({sentencesPt.length})
               </button>
             </div>
 
@@ -452,7 +438,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
                         onStartLessonQuiz(currentLessonLabel, filteredVocab.slice(0, 30), level);
                       }}
                     >
-                      <Play size={14} /> Quiz desta Lição
+                      <Play size={14} /> Praticar esta Lição
                     </button>
                   </div>
                 )}
@@ -486,7 +472,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
                     setFlashcardOpen(true);
                   }}
                 >
-                  <RotateCw size={14} /> Flashcards de Kanjis ({Math.min(30, filteredKanjis.length)})
+                  <RotateCw size={14} /> Cartões de Kanjis ({Math.min(30, filteredKanjis.length)})
                 </button>
               )}
             </div>
@@ -494,22 +480,9 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
 
           {subTab === 'sentences' && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <div className="aero-tabs">
-                <button
-                  type="button"
-                  className={`aero-tab ${sentSource === 'pt' ? 'active' : ''}`}
-                  onClick={() => setSentSource('pt')}
-                >
-                  Frases Diretas JP ↔ PT ({sentencesPt.length})
-                </button>
-                <button
-                  type="button"
-                  className={`aero-tab ${sentSource === 'furigana' ? 'active' : ''}`}
-                  onClick={() => setSentSource('furigana')}
-                >
-                  Frases com Furigana ({sentencesFg.length})
-                </button>
-              </div>
+              <span className="aero-badge badge-soft">
+                {sentencesPt.length} frases reais em Japonês e Português do nível {level}
+              </span>
               <button
                 type="button"
                 className={`aero-btn aero-btn-sm ${hideTranslation ? 'aero-btn-blue' : 'aero-btn-glass'}`}
@@ -536,7 +509,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
                 <div className="grid-3">
                   {filteredVocab.slice(startIdx, startIdx + PAGE_SIZE).map((v) => {
                     const rec = srsMap[`vocab:${v.id}`];
-                    const meaning = (v.pt.length ? v.pt : v.en).slice(0, 3).join('; ');
+                    const meaning = v.pt.slice(0, 3).join('; ');
                     return (
                       <div
                         key={v.id}
@@ -609,7 +582,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
                 <div className="grid-kanji">
                   {filteredKanjis.slice(startIdx, startIdx + PAGE_SIZE * 2).map((k) => {
                     const rec = srsMap[`kanji:${k.c}`];
-                    const mainPt = (k.pt[0] || k.en[0] || '').slice(0, 22);
+                    const mainPt = (k.pt[0] || '').slice(0, 22);
                     return (
                       <div
                         key={k.c}
@@ -733,55 +706,52 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
               {/* SENTENCES LIST */}
               {subTab === 'sentences' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {filteredSentences.slice(startIdx, startIdx + PAGE_SIZE).map((s) => {
-                    const isPt = 'pt' in s;
-                    return (
-                      <div
-                        key={s.id}
-                        className="aero-card"
-                        style={{
-                          padding: '12px 16px',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: 12,
-                        }}
-                      >
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#053563', lineHeight: 1.9 }}>
-                            {isPt ? (
-                              <span className="jp-text">{s.ja}</span>
-                            ) : (
-                              <FuriganaText text={(s as SentenceFurigana).fg} showFurigana={showFurigana} />
-                            )}
-                          </div>
-                          {!hideTranslation && (
-                            <div style={{ fontSize: '0.88rem', color: 'var(--aero-ink-soft)', marginTop: 2 }}>
-                              {isPt ? (s as SentencePt).pt : (s as SentenceFurigana).en}
-                            </div>
+                  {filteredSentences.slice(startIdx, startIdx + PAGE_SIZE).map((s) => (
+                    <div
+                      key={s.id}
+                      className="aero-card"
+                      style={{
+                        padding: '12px 16px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#053563', lineHeight: 1.9 }}>
+                          {s.fg ? (
+                            <FuriganaText text={s.fg} showFurigana={showFurigana} />
+                          ) : (
+                            <span className="jp-text">{s.ja}</span>
                           )}
                         </div>
-                        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                          <button
-                            type="button"
-                            className="aero-btn aero-btn-blue aero-btn-sm"
-                            onClick={() => speakJapanese(s.ja)}
-                            title="Ouvir normal"
-                          >
-                            <Volume2 size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="aero-btn aero-btn-glass aero-btn-sm"
-                            onClick={() => speakJapanese(s.ja, { rate: 0.65 })}
-                            title="Ouvir devagar"
-                          >
-                            0.65×
-                          </button>
-                        </div>
+                        {!hideTranslation && (
+                          <div style={{ fontSize: '0.88rem', color: 'var(--aero-ink-soft)', marginTop: 2 }}>
+                            {s.pt}
+                          </div>
+                        )}
                       </div>
-                    );
-                  })}
+                      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="aero-btn aero-btn-blue aero-btn-sm"
+                          onClick={() => speakJapanese(s.ja)}
+                          title="Ouvir normal"
+                        >
+                          <Volume2 size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="aero-btn aero-btn-glass aero-btn-sm"
+                          onClick={() => speakJapanese(s.ja, { rate: 0.65 })}
+                          title="Ouvir devagar"
+                        >
+                          0.65×
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
 

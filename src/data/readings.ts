@@ -112,7 +112,7 @@ export const GRADED_READINGS: ReadingPassage[] = [
     ],
     keyVocab: [
       { w: '注文', r: 'ちゅうもん', pt: 'pedido' },
-      { w: 'お持ち帰り', r: 'おもちかえり', pt: 'para viagem (takeout)' },
+      { w: 'お持ち帰り', r: 'おもちかえり', pt: 'para viagem' },
       { w: '席', r: 'せき', pt: 'assento' },
       { w: '全部で', r: 'ぜんぶで', pt: 'no total' },
     ],

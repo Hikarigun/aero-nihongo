@@ -62,13 +62,13 @@ export const FlashcardDeckModal: React.FC<FlashcardDeckModalProps> = ({
 
   const handleGrade = (known: boolean) => {
     if (curVocab) {
-      const mean = (curVocab.pt.length ? curVocab.pt : curVocab.en).slice(0, 3).join('; ');
+      const mean = curVocab.pt.slice(0, 3).join('; ');
       onRecordSrs(
         { kind: 'vocab', id: curVocab.id, level: curVocab.lvl, label: curVocab.w, sublabel: curVocab.r, meaning: mean },
         known
       );
     } else if (curKanji) {
-      const mean = (curKanji.pt.length ? curKanji.pt : curKanji.en).slice(0, 3).join(', ');
+      const mean = curKanji.pt.slice(0, 3).join(', ');
       onRecordSrs(
         {
           kind: 'kanji',
@@ -185,7 +185,7 @@ export const FlashcardDeckModal: React.FC<FlashcardDeckModalProps> = ({
                       {curVocab.r} <span style={{ color: 'var(--aero-ink-muted)', fontWeight: 700 }}>({curVocab.rm})</span>
                     </div>
                     <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0a4d22' }}>
-                      {(curVocab.pt.length ? curVocab.pt : curVocab.en).join('; ')}
+                      {curVocab.pt.join('; ')}
                     </div>
                     {curVocab.pos[0] && (
                       <div>
@@ -207,7 +207,7 @@ export const FlashcardDeckModal: React.FC<FlashcardDeckModalProps> = ({
                           <FuriganaText text={curVocab.ex[0].fg} showFurigana={showFurigana} />
                         </div>
                         <div style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                          {curVocab.ex[0].pt || curVocab.ex[0].en}
+                          {curVocab.ex[0].pt}
                         </div>
                       </div>
                     )}
@@ -228,7 +228,7 @@ export const FlashcardDeckModal: React.FC<FlashcardDeckModalProps> = ({
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
                     <div style={{ fontSize: '1.28rem', fontWeight: 900, color: '#0a4d22' }}>
-                      {(curKanji.pt.length ? curKanji.pt : curKanji.en).join(', ')}
+                      {curKanji.pt.join(', ')}
                     </div>
                     <div className="jp-text" style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0077cc' }}>
                       On: {curKanji.on.join('・') || '—'} &nbsp;|&nbsp; Kun: {curKanji.kun.join('・') || '—'}

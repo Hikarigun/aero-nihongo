@@ -38,7 +38,7 @@ export const QuickDetailModal: React.FC<QuickModalProps> = ({
   if (kanji) {
     const srsKey = `kanji:${kanji.c}`;
     const rec = srsMap[srsKey];
-    const meaningStr = (kanji.pt.length ? kanji.pt : kanji.en).join(', ');
+    const meaningStr = kanji.pt.join(', ');
     return (
       <div className="aero-modal-overlay" onClick={onClose}>
         <div className="aero-window aero-modal" onClick={(e) => e.stopPropagation()}>
@@ -67,11 +67,6 @@ export const QuickDetailModal: React.FC<QuickModalProps> = ({
                     <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#073560' }}>
                       {meaningStr}
                     </div>
-                    {kanji.pt.length > 0 && kanji.en.length > 0 && (
-                      <div style={{ fontSize: '0.8rem', color: 'var(--aero-ink-muted)' }}>
-                        EN: {kanji.en.join(', ')}
-                      </div>
-                    )}
                   </div>
                 </div>
 
@@ -199,7 +194,7 @@ export const QuickDetailModal: React.FC<QuickModalProps> = ({
   // Vocab modal
   const v = vocab!;
   const rec = srsMap[`vocab:${v.id}`];
-  const ptStr = (v.pt.length ? v.pt : v.en).join('; ');
+  const ptStr = v.pt.join('; ');
   const kanjiChars = Array.from(new Set([...v.w].filter((ch) => {
     const code = ch.charCodeAt(0);
     return code >= 0x4e00 && code <= 0x9fff;
@@ -255,11 +250,6 @@ export const QuickDetailModal: React.FC<QuickModalProps> = ({
               SIGNIFICADO EM PORTUGUÊS
             </div>
             <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#08243d' }}>{ptStr}</div>
-            {v.en.length > 0 && (
-              <div style={{ fontSize: '0.84rem', color: 'var(--aero-ink-muted)', marginTop: 4 }}>
-                Inglês (JMdict): {v.en.join('; ')}
-              </div>
-            )}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
               {v.pos.map((p, i) => (
                 <span key={i} className="aero-badge badge-soft">{translatePos(p)}</span>
@@ -312,7 +302,7 @@ export const QuickDetailModal: React.FC<QuickModalProps> = ({
                       <FuriganaText text={ex.fg} showFurigana={showFurigana} />
                     </div>
                     <div style={{ fontSize: '0.84rem', color: 'var(--aero-ink-soft)' }}>
-                      {ex.pt || ex.en}
+                      {ex.pt}
                     </div>
                   </div>
                   <button

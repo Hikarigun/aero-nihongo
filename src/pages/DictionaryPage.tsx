@@ -147,7 +147,6 @@ export const DictionaryPage: React.FC<DictionaryPageProps> = ({
         return (
           k.c.includes(q) ||
           k.pt.some((p) => p.toLowerCase().includes(q)) ||
-          k.en.some((e) => e.toLowerCase().includes(q)) ||
           k.on.some((o) => o.toLowerCase().includes(q)) ||
           k.kun.some((ku) => ku.toLowerCase().includes(q))
         );
@@ -364,11 +363,8 @@ export const DictionaryPage: React.FC<DictionaryPageProps> = ({
                           {pos && <span className="aero-badge badge-soft">{translatePos(pos)}</span>}
                         </div>
                         <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#092c4d', marginTop: 4 }}>
-                          {pt || en}
+                          {pt}
                         </div>
-                        {pt && en && (
-                          <div style={{ fontSize: '0.78rem', color: 'var(--aero-ink-muted)' }}>EN: {en}</div>
-                        )}
                         {charsInWord.length > 0 && (
                           <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                             {charsInWord.map((ch) => (
@@ -421,7 +417,7 @@ export const DictionaryPage: React.FC<DictionaryPageProps> = ({
                               level: lvl || 'N3',
                               label: w,
                               sublabel: r,
-                              meaning: pt || en,
+                              meaning: pt,
                             });
                           }}
                         >
@@ -485,7 +481,7 @@ export const DictionaryPage: React.FC<DictionaryPageProps> = ({
                         {k.c}
                       </div>
                       <div style={{ fontSize: '0.76rem', fontWeight: 900, color: '#0c4a7a' }}>
-                        {(k.pt[0] || k.en[0] || '').slice(0, 20)}
+                        {(k.pt[0] || '').slice(0, 20)}
                       </div>
                       <div style={{ fontSize: '0.68rem', color: 'var(--aero-ink-muted)' }}>{k.s} traços</div>
                       <MasteryPips mastery={rec?.mastery || 0} />
