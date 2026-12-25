@@ -1,0 +1,28 @@
+{
+  "name": "aero-nihongo",
+  "version": "1.0.0",
+  "description": "AeroNihongo — Aplicação estilo Frutiger Aero anos 2000 para estudar japonês do zero ao JLPT N3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:fast": "vite build",
+    "preview": "vite preview",
+    "build:data": "node scripts/build-data.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.47.0",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "wanakana": "^5.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.15",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "adm-zip": "^0.5.16",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.1"
+  }
+}

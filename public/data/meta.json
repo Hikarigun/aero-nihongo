@@ -1,0 +1,33 @@
+{
+  "generatedAt": "2026-12-25T04:35:56.617Z",
+  "counts": {
+    "vocabN5": 674,
+    "vocabN4": 630,
+    "vocabN3": 1658,
+    "vocabN5N3": 2962,
+    "vocabPtCoverage": {
+      "N5": 673,
+      "N4": 630,
+      "N3": 1657
+    },
+    "kanjiN5": 84,
+    "kanjiN4": 169,
+    "kanjiN3": 387,
+    "kanjiN5N3": 640,
+    "kanjiTotal": 2383,
+    "grammarN5": 81,
+    "grammarN4": 98,
+    "grammarN3": 101,
+    "grammarTotal": 280,
+    "sentencesPt": 3032,
+    "sentencesFurigana": 5543,
+    "sentencesTotal": 8575,
+    "dictionaryTotal": 22308
+  },
+  "sources": [
+    "OpenJLPT (CC-BY-SA-4.0) — Vocabulário, Kanjis e Gramática JLPT",
+    "JMdict / EDRDG & JMdict Português — Dicionário JP-PT/EN",
+    "KANJIDIC2 & KRADFILE (EDRDG / jmdict-simplified) — Kanjis em Português e Radicais",
+    "Tatoeba / OPUS (CC-BY 2.0 FR) — Frases reais Japonês-Português e Furigana"
+  ]
+}
