@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
+  CheckCircle2,
   Compass,
   Download,
   Flame,
@@ -89,9 +91,11 @@ export const HomePage: React.FC<HomePageProps> = ({
     reader.readAsText(file);
   };
 
+  const isBrandNew = allSrs.length < 5 && stats.totalAnswered < 5;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Hero Aero Glass Window with Mizuki Mascot */}
+      {/* Hero Aero Glass Window with Mizuki + Clear Next-Step Mission */}
       <section className="aero-window">
         <div className="aero-window-header">
           <div className="aero-window-title">
@@ -100,7 +104,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span className="aero-orb-dot cyan" />
               <span className="aero-orb-dot blue" />
             </span>
-            Bem-vindo ao AeroNihongo — Estúdio Frutiger Aero de Japonês (N5 → N3)
+            Painel Principal — AeroNihongo (N5 → N3)
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <span className="aero-badge badge-n5">
@@ -112,97 +116,154 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
         </div>
 
-        <div className="aero-window-body">
-          <div style={{ display: 'flex', gap: 22, alignItems: 'center', flexWrap: 'wrap' }}>
-            {/* Mizuki Orb Companion */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 16,
-                flex: '1 1 360px',
-              }}
-            >
-              <div
-                style={{
-                  width: 108,
-                  height: 108,
-                  borderRadius: '50%',
-                  overflow: 'hidden',
-                  border: '3px solid rgba(255,255,255,0.98)',
-                  boxShadow:
-                    '0 10px 26px rgba(0, 140, 224, 0.35), inset 0 2px 6px rgba(255,255,255,0.9)',
-                  flexShrink: 0,
-                  background: 'radial-gradient(circle at 30% 25%, #e6fbff, #38bdf8)',
-                }}
-              >
-                <img
-                  src="./images/mizuki-mascot.jpg"
-                  alt="Mizuki, mascote Frutiger Aero"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                />
+        <div className="aero-window-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', gap: 20, alignItems: 'stretch', flexWrap: 'wrap' }}>
+            {/* Mizuki Orb + Daily Goal */}
+            <div className="aero-card" style={{ flex: '1 1 360px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div
+                  style={{
+                    width: 88,
+                    height: 88,
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    border: '3px solid rgba(255,255,255,0.98)',
+                    boxShadow: '0 8px 20px rgba(0, 140, 224, 0.32)',
+                    flexShrink: 0,
+                    background: 'radial-gradient(circle at 30% 25%, #e6fbff, #38bdf8)',
+                  }}
+                >
+                  <img
+                    src="./images/mizuki-mascot.jpg"
+                    alt="Mizuki, mascote Frutiger Aero"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '1.22rem', fontWeight: 900, color: '#063563' }}>
+                      Mizuki — Nv. {mascot.level}
+                    </span>
+                    <span className="aero-badge badge-n4">
+                      {mascot.titlePt} (<span className="jp-text">{mascot.titleJa}</span>)
+                    </span>
+                  </div>
+                  <p style={{ margin: '5px 0 8px', fontSize: '0.86rem', color: 'var(--aero-ink-soft)', fontWeight: 600 }}>
+                    &ldquo;{mascot.messagePt}&rdquo;
+                  </p>
+                  <MasteryTube pct={mascot.progressPct} variant="blue" height={9} />
+                </div>
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '1.35rem', fontWeight: 900, color: '#063563' }}>
-                    Mizuki — Nv. {mascot.level}
+
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <span style={{ fontWeight: 900, fontSize: '0.84rem', color: '#073c6d', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Target size={15} color="#0095e8" /> Meta Diária de Exercícios
                   </span>
-                  <span className="aero-badge badge-n4">
-                    {mascot.titlePt} (<span className="jp-text">{mascot.titleJa}</span>)
+                  <span style={{ fontWeight: 900, color: '#15803d', fontSize: '0.84rem' }}>
+                    {stats.todayCount} / {stats.dailyGoal}
                   </span>
                 </div>
-                <p style={{ margin: '6px 0 10px', fontSize: '0.94rem', color: 'var(--aero-ink-soft)', fontWeight: 600 }}>
-                  &ldquo;{mascot.messagePt}&rdquo;
-                </p>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-muted)', marginBottom: 4 }}>
-                  <span>Evolução de Mizuki</span>
-                  <span>{stats.xp} / {mascot.nextXp} XP</span>
-                </div>
-                <MasteryTube pct={mascot.progressPct} variant="blue" height={12} />
+                <MasteryTube pct={dailyPct} variant="green" height={11} />
               </div>
-            </div>
 
-            {/* Daily Goal & Quick Start Actions */}
-            <div
-              className="aero-card"
-              style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: 10 }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 900, fontSize: '0.92rem', color: '#073c6d', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <Target size={16} color="#0095e8" /> Meta Diária de Exercícios
-                </span>
-                <span style={{ fontWeight: 900, color: '#15803d', fontSize: '0.9rem' }}>
-                  {stats.todayCount} / {stats.dailyGoal}
-                </span>
-              </div>
-              <MasteryTube pct={dailyPct} variant="green" height={14} />
-
-              <div className="grid-3" style={{ gap: 8, marginTop: 2 }}>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(220,245,255,0.6)' }}>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#006bb8' }}>{dueAll.length}</div>
+              <div className="grid-3" style={{ gap: 8 }}>
+                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(220,245,255,0.65)' }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#006bb8' }}>{dueAll.length}</div>
                   <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--aero-ink-muted)' }}>Revisões SRS</div>
                 </div>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(220,255,232,0.6)' }}>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#15803d' }}>{masteredCount}</div>
+                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(220,255,232,0.65)' }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#15803d' }}>{masteredCount}</div>
                   <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--aero-ink-muted)' }}>Dominados</div>
                 </div>
-                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(255,248,220,0.7)' }}>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 900, color: '#b45309' }}>{accuracy}%</div>
+                <div style={{ textAlign: 'center', padding: 6, borderRadius: 10, background: 'rgba(255,248,220,0.72)' }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 900, color: '#b45309' }}>{accuracy}%</div>
                   <div style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--aero-ink-muted)' }}>Precisão</div>
                 </div>
               </div>
+            </div>
 
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+            {/* Guided "What to do right now?" Card */}
+            <div
+              className="aero-card"
+              style={{
+                flex: '1 1 360px',
+                background: 'linear-gradient(145deg, rgba(226,252,240,0.92), rgba(218,244,255,0.9))',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '0.74rem', fontWeight: 900, color: '#15803d', letterSpacing: '0.04em', marginBottom: 4 }}>
+                  {isBrandNew ? 'COMECE POR AQUI — ROTEIRO EM 3 PASSOS' : 'SUA MISSÃO SUGERIDA AGORA'}
+                </div>
+                <h2 style={{ margin: '0 0 8px', fontSize: '1.18rem', color: '#053563' }}>
+                  {dueAll.length > 0
+                    ? `Você tem ${dueAll.length} ${dueAll.length === 1 ? 'item pronto' : 'itens prontos'} para revisar no SRS!`
+                    : 'Siga o ciclo simples: Estudar Lição → Cartões → Quiz → Audição'}
+                </h2>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="aero-card interactive"
+                    style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}
+                    onClick={() => {
+                      playBubbleClick();
+                      onNavigate('fundamentos');
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', fontWeight: 800, color: '#053969' }}>
+                      <CheckCircle2 size={16} color="#0095e8" /> 1. Revisar Partículas &amp; Conjugator de Verbos
+                    </span>
+                    <ArrowRight size={15} color="#0077cc" />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="aero-card interactive"
+                    style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}
+                    onClick={() => {
+                      playBubbleClick();
+                      onNavigate('n5');
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', fontWeight: 800, color: '#053969' }}>
+                      <CheckCircle2 size={16} color="#16a34a" /> 2. Abrir Lição 1 do N5 (25 palavras + Flashcards!)
+                    </span>
+                    <ArrowRight size={15} color="#16a34a" />
+                  </button>
+
+                  <button
+                    type="button"
+                    className="aero-card interactive"
+                    style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, textAlign: 'left' }}
+                    onClick={() => {
+                      playBubbleClick();
+                      onNavigate('renshuu', { level: 'N5', mode: dueAll.length > 0 ? 'srs' : 'vocab-meaning' });
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.86rem', fontWeight: 800, color: '#053969' }}>
+                      <CheckCircle2 size={16} color="#0284c7" /> 3. Fazer Mini-Quiz Renshuu ou Revisão SRS
+                    </span>
+                    <ArrowRight size={15} color="#0284c7" />
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="aero-btn aero-btn-green"
                   style={{ flex: 1 }}
                   onClick={() => {
                     playBubbleClick();
-                    onNavigate('renshuu');
+                    onNavigate('renshuu', { mode: dueAll.length > 0 ? 'srs' : 'vocab-meaning', level: 'N5' });
                   }}
                 >
-                  <Play size={16} /> Treinar Estilo Renshuu
+                  <Play size={16} /> {dueAll.length > 0 ? `Revisar ${dueAll.length} SRS Agora` : 'Iniciar Quiz Rápido'}
                 </button>
                 <button
                   type="button"
@@ -218,38 +279,38 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           </div>
 
-          {/* Massive Dataset Highlight Strip */}
+          {/* Dataset Stats Strip */}
           {meta && (
-            <div className="grid-4" style={{ marginTop: 18 }}>
-              <div className="aero-card" style={{ textAlign: 'center', padding: 12 }}>
-                <div style={{ fontSize: '1.55rem', fontWeight: 900, color: '#0072c6' }}>
+            <div className="grid-4">
+              <div className="aero-card" style={{ textAlign: 'center', padding: 11 }}>
+                <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#0072c6' }}>
                   {meta.counts.vocabN5N3.toLocaleString('pt-BR')}
                 </div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
-                  Vocabulários N5 → N3 (100% PT)
+                <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
+                  Vocabulários N5 → N3 (PT-BR)
                 </div>
               </div>
-              <div className="aero-card" style={{ textAlign: 'center', padding: 12 }}>
-                <div style={{ fontSize: '1.55rem', fontWeight: 900, color: '#15803d' }}>
+              <div className="aero-card" style={{ textAlign: 'center', padding: 11 }}>
+                <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#15803d' }}>
                   {meta.counts.kanjiN5N3.toLocaleString('pt-BR')} / {meta.counts.kanjiTotal.toLocaleString('pt-BR')}
                 </div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
-                  Kanjis N5–N3 (e 2.383 no Dicionário)
+                <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
+                  Kanjis N5–N3 (2.383 no Dicionário)
                 </div>
               </div>
-              <div className="aero-card" style={{ textAlign: 'center', padding: 12 }}>
-                <div style={{ fontSize: '1.55rem', fontWeight: 900, color: '#0284c7' }}>
+              <div className="aero-card" style={{ textAlign: 'center', padding: 11 }}>
+                <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#0284c7' }}>
                   {meta.counts.sentencesTotal.toLocaleString('pt-BR')}
                 </div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
+                <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
                   Frases Reais (JP-PT &amp; Furigana)
                 </div>
               </div>
-              <div className="aero-card" style={{ textAlign: 'center', padding: 12 }}>
-                <div style={{ fontSize: '1.55rem', fontWeight: 900, color: '#1d4ed8' }}>
+              <div className="aero-card" style={{ textAlign: 'center', padding: 11 }}>
+                <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#1d4ed8' }}>
                   {meta.counts.dictionaryTotal.toLocaleString('pt-BR')}
                 </div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
+                <div style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-soft)' }}>
                   Palavras no Dicionário JP ↔ PT
                 </div>
               </div>
@@ -263,7 +324,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="aero-window-header">
           <div className="aero-window-title">
             <GraduationCap size={19} color="#0077cc" />
-            Trilha Completa de Estudo — Do Básico ao JLPT N3
+            Trilha de Conteúdos — Do Básico ao JLPT N3
           </div>
           <button
             type="button"
@@ -273,7 +334,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               onNavigate('fundamentos');
             }}
           >
-            <Compass size={14} /> Comece Aqui: Guia de Kanas, Partículas &amp; Verbos
+            <Compass size={14} /> Fundamentos: Kanas, Partículas &amp; Verbos
           </button>
         </div>
 
@@ -284,7 +345,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 lvl: 'N5' as JlptLevel,
                 sec: 'n5' as NavSection,
                 title: 'JLPT N5 — Fundações Sólidas',
-                desc: 'Ideal para seu momento atual! Domine o vocabulário diário, partículas essenciais, conjugação básica (ます / て / た / ない) e os primeiros 84 kanjis.',
+                desc: 'Organizado em 27 lições guiadas de 25 palavras, 84 kanjis com escrita, 81 pontos gramaticais e frases reais.',
                 vocab: meta?.counts.vocabN5 ?? 674,
                 kanji: meta?.counts.kanjiN5 ?? 84,
                 grammar: meta?.counts.grammarN5 ?? 81,
@@ -294,7 +355,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 lvl: 'N4' as JlptLevel,
                 sec: 'n4' as NavSection,
                 title: 'JLPT N4 — Conversação Fluida',
-                desc: 'Amplie para conversas reais: potencial, passiva, causativa, dar/receber (あげる・くれる・もらう), condicionais, keigo introdutório e +169 kanjis.',
+                desc: '26 lições guiadas + 169 kanjis + 98 gramáticas (potencial, passiva, causativa, dar/receber e keigo).',
                 vocab: meta?.counts.vocabN4 ?? 630,
                 kanji: meta?.counts.kanjiN4 ?? 169,
                 grammar: meta?.counts.grammarN4 ?? 98,
@@ -303,8 +364,8 @@ export const HomePage: React.FC<HomePageProps> = ({
               {
                 lvl: 'N3' as JlptLevel,
                 sec: 'n3' as NavSection,
-                title: 'JLPT N3 — Japonês Intermediário Real',
-                desc: 'Ponte para ler mangás, notícias e assistir animes sem legenda: 1.658 palavras, 387 kanjis e 101 estruturas gramaticais avançadas de nuance!',
+                title: 'JLPT N3 — Intermediário Real',
+                desc: '67 lições guiadas + 387 kanjis + 101 expressões gramaticais essenciais para ler mangás e entender nativos.',
                 vocab: meta?.counts.vocabN3 ?? 1658,
                 kanji: meta?.counts.kanjiN3 ?? 387,
                 grammar: meta?.counts.grammarN3 ?? 101,
@@ -366,7 +427,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </section>
 
-      {/* Renshuu Study Schedules + Quick Modules */}
+      {/* Renshuu Study Schedules + Studios & Backup */}
       <div className="grid-2">
         <section className="aero-window">
           <div className="aero-window-header">
@@ -378,7 +439,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
           <div className="aero-window-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--aero-ink-soft)' }}>
-              Ative as agendas que deseja priorizar. Cada resposta certa ou errada nos quizzes atualiza automaticamente seu nível de maestria (0 a 10) e agenda a próxima revisão!
+              Cada palavra, kanji ou ponto gramatical estudado nos Cartões ou Quizzes sobe sua maestria de 0 a 10 e agenda revisões automáticas no momento certo!
             </p>
             {schedules.map((sc) => {
               const itemsInSched = allSrs.filter((r) => r.kind === sc.kind && r.level === sc.level);
@@ -393,7 +454,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 10,
-                    opacity: sc.active ? 1 : 0.7,
+                    opacity: sc.active ? 1 : 0.72,
                   }}
                 >
                   <div>
@@ -405,18 +466,16 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {itemsInSched.length} no SRS • {dueInSched} pendentes agora
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      type="button"
-                      className={`aero-btn aero-btn-sm ${sc.active ? 'aero-btn-green' : 'aero-btn-glass'}`}
-                      onClick={() => {
-                        playBubbleClick();
-                        onToggleSchedule(sc.id);
-                      }}
-                    >
-                      {sc.active ? 'Ativa' : 'Ativar'}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className={`aero-btn aero-btn-sm ${sc.active ? 'aero-btn-green' : 'aero-btn-glass'}`}
+                    onClick={() => {
+                      playBubbleClick();
+                      onToggleSchedule(sc.id);
+                    }}
+                  >
+                    {sc.active ? 'Ativa' : 'Ativar'}
+                  </button>
                 </div>
               );
             })}
@@ -427,7 +486,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="aero-window-header">
             <div className="aero-window-title">
               <Library size={18} color="#0077cc" />
-              Estúdios Especiais &amp; Backup do Progresso
+              Estúdios Especiais &amp; Backup Local
             </div>
           </div>
           <div className="aero-window-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -440,10 +499,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
               >
                 <strong style={{ color: '#05447a', display: 'block', marginBottom: 4 }}>
-                  1. Fundamentos &amp; Conjugação
+                  Fundamentos &amp; Conjugação
                 </strong>
                 <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                  Revisão de Kanas falada, Mestre das Partículas, Contadores, Keigo e Conjugator ao vivo.
+                  Kanas falados, Mestre das Partículas, Contadores, Keigo e Conjugator ao vivo.
                 </span>
               </div>
               <div
@@ -454,10 +513,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
               >
                 <strong style={{ color: '#05447a', display: 'block', marginBottom: 4 }}>
-                  2. Estúdio de Audição (Chōkai)
+                  Estúdio de Audição (Chōkai)
                 </strong>
                 <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                  4 modos falados (palavras, frases, ditado em kana e player Aero de Shadowing!).
+                  4 modos falados (frases, palavras, ditado em kana e player Aero de Shadowing!).
                 </span>
               </div>
               <div
@@ -468,10 +527,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
               >
                 <strong style={{ color: '#05447a', display: 'block', marginBottom: 4 }}>
-                  3. Leituras Graduadas (Dokkai)
+                  Leituras Graduadas (Dokkai)
                 </strong>
                 <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                  Textos originais N5–N3 com furigana alternável, áudio e questões estilo JLPT.
+                  Textos N5–N3 com furigana alternável, áudio e questões estilo JLPT.
                 </span>
               </div>
               <div
@@ -482,10 +541,10 @@ export const HomePage: React.FC<HomePageProps> = ({
                 }}
               >
                 <strong style={{ color: '#05447a', display: 'block', marginBottom: 4 }}>
-                  4. Dicionário 22k JP ↔ PT
+                  Dicionário 22k JP ↔ PT
                 </strong>
                 <span style={{ fontSize: '0.8rem', color: 'var(--aero-ink-soft)' }}>
-                  Busca instantânea por português, romaji, kana, kanji e explorador por radicais.
+                  Busca instantânea (ou <kbd className="aero-kbd">Ctrl+K</kbd> em qualquer tela!), conjugação inline e radicais.
                 </span>
               </div>
             </div>
@@ -522,7 +581,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             {meta && (
               <div style={{ fontSize: '0.74rem', color: 'var(--aero-ink-muted)', lineHeight: 1.5 }}>
-                <strong>Fontes abertas utilizadas:</strong> {meta.sources.join(' • ')}
+                <strong>Fontes abertas:</strong> {meta.sources.join(' • ')}
               </div>
             )}
           </div>

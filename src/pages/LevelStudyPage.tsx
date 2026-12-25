@@ -5,9 +5,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Headphones,
+  Layers,
   MessageSquareText,
   Play,
   Plus,
+  RotateCw,
   Search,
   Sparkles,
   Volume2,
@@ -34,6 +36,7 @@ import {
 import { playBubbleClick, speakJapanese } from '../lib/audio';
 import { FuriganaText } from '../lib/furigana';
 import { LevelBadge, MasteryPips, MasteryTube } from '../components/MasteryMeter';
+import { FlashcardDeckModal } from '../components/FlashcardDeckModal';
 
 interface LevelStudyPageProps {
   level: JlptLevel;
@@ -47,8 +50,21 @@ interface LevelStudyPageProps {
     sublabel: string;
     meaning: string;
   }) => void;
+  onRecordSrs: (
+    item: {
+      kind: SrsItemKind;
+      id: string;
+      level: string;
+      label: string;
+      sublabel: string;
+      meaning: string;
+    },
+    isCorrect: boolean
+  ) => void;
+  onGainXp: (correct: number, total: number, xp: number) => void;
   onInspectVocab: (v: VocabItem) => void;
   onInspectKanji: (k: KanjiItem) => void;
+  onStartLessonQuiz: (title: string, items: VocabItem[], level: JlptLevel) => void;
   onNavigate: (section: NavSection, quizPreset?: { level?: JlptLevel; mode?: string }) => void;
 }
 
@@ -57,25 +73,30 @@ type StudySubTab = 'vocab' | 'kanji' | 'grammar' | 'sentences';
 const LEVEL_INTRO: Record<JlptLevel, { subtitle: string; goal: string }> = {
   N5: {
     subtitle: 'JLPT N5 — Base Essencial do Japonês',
-    goal: 'Construa sua fundação com 674 palavras fundamentais, 84 kanjis de uso diário, 81 pontos gramaticais completos e milhares de frases.',
+    goal: 'Escolha uma Lição de 25 palavras, estude nos Cartões Interativos (Flashcards) e faça o Quiz da própria lição!',
   },
   N4: {
     subtitle: 'JLPT N4 — Conversação e Gramática Dinâmica',
-    goal: 'Domine 630 novos vocabulários, 169 kanjis, 98 estruturas gramaticais (condicionais, potencial, passiva, causativa, keigo) e diálogos reais.',
+    goal: 'Domine 630 novos vocabulários em lições guiadas, 169 kanjis, 98 estruturas gramaticais e diálogos reais.',
   },
   N3: {
     subtitle: 'JLPT N3 — Japonês Intermediário de Leitura e Mídia',
-    goal: 'O maior salto rumo à fluência: 1.658 vocabulários, 387 kanjis intermediários e 101 expressões gramaticais essenciais para entender nativos.',
+    goal: '1.658 vocabulários organizados em lições, 387 kanjis intermediários e 101 expressões gramaticais essenciais.',
   },
 };
+
+const LESSON_SIZE = 25;
 
 export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
   level,
   showFurigana,
   srsMap,
   onAddSrs,
+  onRecordSrs,
+  onGainXp,
   onInspectVocab,
   onInspectKanji,
+  onStartLessonQuiz,
   onNavigate,
 }) => {
   const [subTab, setSubTab] = useState<StudySubTab>('vocab');
@@ -87,18 +108,21 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
   const [sentencesFg, setSentencesFg] = useState<SentenceFurigana[]>([]);
 
   const [query, setQuery] = useState('');
+  const [lessonIdx, setLessonIdx] = useState<number>(1); // 0 = All, 1..N = Lição 1..N (25 items each!)
   const [posFilter, setPosFilter] = useState<string>('all');
   const [srsFilter, setSrsFilter] = useState<'all' | 'new' | 'learning' | 'mastered'>('all');
   const [kanjiSort, setKanjiSort] = useState<'freq' | 'strokes' | 'grade'>('freq');
   const [sentSource, setSentSource] = useState<'pt' | 'furigana'>('pt');
   const [hideTranslation, setHideTranslation] = useState(false);
   const [page, setPage] = useState(1);
+  const [flashcardOpen, setFlashcardOpen] = useState(false);
   const PAGE_SIZE = 36;
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setPage(1);
+    setLessonIdx(1);
     setQuery('');
     Promise.all([
       loadVocab(level),
@@ -126,11 +150,19 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
 
   useEffect(() => {
     setPage(1);
-  }, [subTab, query, posFilter, srsFilter, kanjiSort, sentSource]);
+  }, [subTab, query, lessonIdx, posFilter, srsFilter, kanjiSort, sentSource]);
+
+  const totalLessons = Math.max(1, Math.ceil(vocab.length / LESSON_SIZE));
 
   const filteredVocab = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return vocab.filter((v) => {
+    // If user searches or uses filters, search across entire level; otherwise respect selected lesson
+    const base =
+      !q && posFilter === 'all' && srsFilter === 'all' && lessonIdx > 0
+        ? vocab.slice((lessonIdx - 1) * LESSON_SIZE, lessonIdx * LESSON_SIZE)
+        : vocab;
+
+    return base.filter((v) => {
       if (posFilter !== 'all') {
         if (posFilter === 'verb' && !v.pos.some((p) => p.startsWith('v'))) return false;
         if (posFilter === 'adj' && !v.pos.some((p) => p.startsWith('adj'))) return false;
@@ -151,7 +183,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
         v.en.some((e) => e.toLowerCase().includes(q))
       );
     });
-  }, [vocab, query, posFilter, srsFilter, srsMap]);
+  }, [vocab, query, lessonIdx, posFilter, srsFilter, srsMap]);
 
   const filteredKanjis = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -213,7 +245,6 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
   const safePage = Math.min(page, totalPages);
   const startIdx = (safePage - 1) * PAGE_SIZE;
 
-  // Level SRS mastery percentage
   const levelMastery = useMemo(() => {
     const totalItems = vocab.length + kanjis.length + grammar.length;
     if (totalItems === 0) return 0;
@@ -224,6 +255,10 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
   }, [vocab.length, kanjis.length, grammar.length, srsMap, level]);
 
   const intro = LEVEL_INTRO[level];
+  const currentLessonLabel =
+    lessonIdx > 0 && !query && posFilter === 'all' && srsFilter === 'all'
+      ? `${level} • Lição ${lessonIdx}`
+      : `${level} • Seleção (${filteredVocab.length})`;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -243,7 +278,7 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
                 onNavigate('renshuu', { level });
               }}
             >
-              <Play size={14} /> Quiz Renshuu {level}
+              <Play size={14} /> Quiz Geral {level}
             </button>
             <button
               type="button"
@@ -340,53 +375,120 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
             </div>
           </div>
 
-          {/* Context-specific Filters */}
-          {subTab === 'vocab' && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <select
-                className="aero-select"
-                style={{ width: 'auto' }}
-                value={posFilter}
-                onChange={(e) => setPosFilter(e.target.value)}
-              >
-                <option value="all">Todas as classes</option>
-                <option value="verb">Verbos</option>
-                <option value="adj">Adjetivos</option>
-                <option value="noun">Substantivos</option>
-                <option value="adv">Advérbios</option>
-              </select>
-              <select
-                className="aero-select"
-                style={{ width: 'auto' }}
-                value={srsFilter}
-                onChange={(e) => setSrsFilter(e.target.value as 'all' | 'new' | 'learning' | 'mastered')}
-              >
-                <option value="all">Status SRS: Todos</option>
-                <option value="new">Ainda não estudados</option>
-                <option value="learning">Em estudo (1–6)</option>
-                <option value="mastered">Dominados (7–10)</option>
-              </select>
-              <span className="aero-badge badge-soft">
-                Exibindo {filteredVocab.length} de {vocab.length} palavras
-              </span>
+          {/* Guided Lesson Selector + Study Action Bar for Vocab */}
+          {subTab === 'vocab' && !loading && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.76rem', fontWeight: 900, color: '#074478', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Layers size={14} /> LIÇÕES GUIADAS (25 PALAVRAS):
+                  </span>
+                  <select
+                    className="aero-select"
+                    style={{ width: 'auto', padding: '6px 12px', fontSize: '0.84rem' }}
+                    value={lessonIdx}
+                    onChange={(e) => setLessonIdx(Number(e.target.value))}
+                  >
+                    <option value={0}>Ver Todas ({vocab.length} palavras)</option>
+                    {Array.from({ length: totalLessons }, (_, i) => {
+                      const n = i + 1;
+                      const start = i * LESSON_SIZE + 1;
+                      const end = Math.min(vocab.length, n * LESSON_SIZE);
+                      const slice = vocab.slice(start - 1, end);
+                      const studied = slice.filter((v) => (srsMap[`vocab:${v.id}`]?.mastery || 0) > 0).length;
+                      return (
+                        <option key={n} value={n}>
+                          Lição {n} ({start}–{end}) — {studied}/{slice.length} estudadas
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <select
+                    className="aero-select"
+                    style={{ width: 'auto', padding: '6px 12px', fontSize: '0.84rem' }}
+                    value={posFilter}
+                    onChange={(e) => setPosFilter(e.target.value)}
+                  >
+                    <option value="all">Todas as classes</option>
+                    <option value="verb">Verbos</option>
+                    <option value="adj">Adjetivos</option>
+                    <option value="noun">Substantivos</option>
+                    <option value="adv">Advérbios</option>
+                  </select>
+
+                  <select
+                    className="aero-select"
+                    style={{ width: 'auto', padding: '6px 12px', fontSize: '0.84rem' }}
+                    value={srsFilter}
+                    onChange={(e) => setSrsFilter(e.target.value as 'all' | 'new' | 'learning' | 'mastered')}
+                  >
+                    <option value="all">Status SRS: Todos</option>
+                    <option value="new">Ainda não estudados</option>
+                    <option value="learning">Em estudo (1–6)</option>
+                    <option value="mastered">Dominados (7–10)</option>
+                  </select>
+                </div>
+
+                {/* Direct Study-Then-Quiz Actions! */}
+                {filteredVocab.length > 0 && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="aero-btn aero-btn-blue aero-btn-sm"
+                      onClick={() => {
+                        playBubbleClick();
+                        setFlashcardOpen(true);
+                      }}
+                    >
+                      <RotateCw size={14} /> Estudar em Cartões ({Math.min(25, filteredVocab.length)})
+                    </button>
+                    <button
+                      type="button"
+                      className="aero-btn aero-btn-green aero-btn-sm"
+                      disabled={filteredVocab.length < 4}
+                      onClick={() => {
+                        playBubbleClick();
+                        onStartLessonQuiz(currentLessonLabel, filteredVocab.slice(0, 30), level);
+                      }}
+                    >
+                      <Play size={14} /> Quiz desta Lição
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
-          {subTab === 'kanji' && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <select
-                className="aero-select"
-                style={{ width: 'auto' }}
-                value={kanjiSort}
-                onChange={(e) => setKanjiSort(e.target.value as 'freq' | 'strokes' | 'grade')}
-              >
-                <option value="freq">Ordenar por Frequência de Uso</option>
-                <option value="strokes">Ordenar por Nº de Traços</option>
-                <option value="grade">Ordenar por Série Escolar</option>
-              </select>
-              <span className="aero-badge badge-soft">
-                Clique em qualquer kanji para abrir radicais, palavras e Pad de Escrita!
-              </span>
+          {subTab === 'kanji' && !loading && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <select
+                  className="aero-select"
+                  style={{ width: 'auto' }}
+                  value={kanjiSort}
+                  onChange={(e) => setKanjiSort(e.target.value as 'freq' | 'strokes' | 'grade')}
+                >
+                  <option value="freq">Ordenar por Frequência de Uso</option>
+                  <option value="strokes">Ordenar por Nº de Traços</option>
+                  <option value="grade">Ordenar por Série Escolar</option>
+                </select>
+                <span className="aero-badge badge-soft">
+                  Clique em qualquer kanji para abrir radicais e Pad de Escrita!
+                </span>
+              </div>
+              {filteredKanjis.length > 0 && (
+                <button
+                  type="button"
+                  className="aero-btn aero-btn-blue aero-btn-sm"
+                  onClick={() => {
+                    playBubbleClick();
+                    setFlashcardOpen(true);
+                  }}
+                >
+                  <RotateCw size={14} /> Flashcards de Kanjis ({Math.min(30, filteredKanjis.length)})
+                </button>
+              )}
             </div>
           )}
 
@@ -720,6 +822,20 @@ export const LevelStudyPage: React.FC<LevelStudyPageProps> = ({
           )}
         </div>
       </section>
+
+      {/* Interactive Flashcard Flip Modal */}
+      {flashcardOpen && (
+        <FlashcardDeckModal
+          title={subTab === 'kanji' ? `Kanjis ${level}` : currentLessonLabel}
+          vocabItems={subTab === 'vocab' ? filteredVocab.slice(0, 25) : undefined}
+          kanjiItems={subTab === 'kanji' ? filteredKanjis.slice(startIdx, startIdx + 30) : undefined}
+          showFurigana={showFurigana}
+          srsMap={srsMap}
+          onRecordSrs={onRecordSrs}
+          onGainXp={onGainXp}
+          onClose={() => setFlashcardOpen(false)}
+        />
+      )}
     </div>
   );
 };

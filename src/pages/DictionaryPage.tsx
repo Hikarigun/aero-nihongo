@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookA, Check, Plus, Search, Sparkles, Volume2, X } from 'lucide-react';
+import { BookA, Check, ChevronDown, ChevronUp, Plus, Search, Sparkles, Volume2, X } from 'lucide-react';
 import * as wanakana from 'wanakana';
 import type { DictionaryTuple, KanjiItem, SrsItemKind, SrsRecord } from '../types';
 import { loadDictionary, loadKanjiAll, translatePos } from '../lib/dataLoader';
+import { conjugateWord, detectWordClass } from '../lib/conjugator';
 import { playBubbleClick, speakJapanese } from '../lib/audio';
 import { LevelBadge, MasteryPips } from '../components/MasteryMeter';
 
@@ -18,6 +19,8 @@ interface DictionaryPageProps {
   }) => void;
   onInspectKanji: (k: KanjiItem) => void;
 }
+
+const SAMPLE_SEARCHES = ['água', 'comer', 'taberu', 'gakkou', 'obrigado', '時間', '猫'];
 
 const POPULAR_RADICALS = [
   { r: '氵', name: 'Água' },
@@ -58,6 +61,7 @@ export const DictionaryPage: React.FC<DictionaryPageProps> = ({
   const [lvlFilter, setLvlFilter] = useState<string>('ALL');
   const [selectedRadicals, setSelectedRadicals] = useState<string[]>([]);
   const [strokeFilter, setStrokeFilter] = useState<string>('');
+  const [expandedConjKey, setExpandedConjKey] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([loadDictionary(), loadKanjiAll()])
@@ -263,6 +267,28 @@ export const DictionaryPage: React.FC<DictionaryPageProps> = ({
             )}
           </div>
 
+          {/* Quick Clickable Search Suggestions */}
+          {tab === 'words' && !query && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--aero-ink-muted)' }}>
+                Sugestões rápidas:
+              </span>
+              {SAMPLE_SEARCHES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="aero-btn aero-btn-glass aero-btn-sm"
+                  onClick={() => {
+                    playBubbleClick();
+                    setQuery(s);
+                  }}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Radical Picker for Kanji tab */}
           {tab === 'kanji' && (
             <div className="aero-card" style={{ padding: 12 }}>
@@ -312,82 +338,129 @@ export const DictionaryPage: React.FC<DictionaryPageProps> = ({
               </div>
               {wordResults.map((entry, idx) => {
                 const [w, r, pt, en, lvl, pos] = entry;
+                const rowKey = `${w}-${r}-${idx}`;
                 const srsId = `dict-${w}-${r}`;
                 const rec = srsMap[`vocab:${srsId}`];
                 const charsInWord = Array.from(new Set([...w].filter((ch) => kanjiMap.has(ch))));
+                const wordCls = detectWordClass(pos ? [pos] : [], w, r);
+                const conjOpen = expandedConjKey === rowKey;
+                const conjForms = conjOpen && wordCls ? conjugateWord(w, r, wordCls).slice(0, 6) : [];
+
                 return (
-                  <div
-                    key={`${w}-${r}-${idx}`}
-                    className="aero-card"
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}
-                  >
-                    <div style={{ flex: '1 1 320px' }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-                        <span className="jp-text" style={{ fontSize: '1.5rem', fontWeight: 900, color: '#053563' }}>
-                          {w}
-                        </span>
-                        <span className="jp-text" style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0077cc' }}>
-                          {r}
-                        </span>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--aero-ink-muted)', fontWeight: 700 }}>
-                          ({wanakana.toRomaji(r)})
-                        </span>
-                        {lvl && <LevelBadge level={lvl} />}
-                        {pos && <span className="aero-badge badge-soft">{translatePos(pos)}</span>}
-                      </div>
-                      <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#092c4d', marginTop: 4 }}>
-                        {pt || en}
-                      </div>
-                      {pt && en && (
-                        <div style={{ fontSize: '0.78rem', color: 'var(--aero-ink-muted)' }}>EN: {en}</div>
-                      )}
-                      {charsInWord.length > 0 && (
-                        <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                          {charsInWord.map((ch) => (
-                            <button
-                              key={ch}
-                              type="button"
-                              className="aero-btn aero-btn-glass aero-btn-sm jp-text"
-                              style={{ padding: '2px 8px' }}
-                              onClick={() => {
-                                const k = kanjiMap.get(ch);
-                                if (k) onInspectKanji(k);
-                              }}
-                              title={`Inspecionar kanji ${ch}`}
-                            >
-                              {ch}
-                            </button>
-                          ))}
+                  <div key={rowKey} className="aero-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                      <div style={{ flex: '1 1 320px' }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                          <span className="jp-text" style={{ fontSize: '1.5rem', fontWeight: 900, color: '#053563' }}>
+                            {w}
+                          </span>
+                          <span className="jp-text" style={{ fontSize: '0.96rem', fontWeight: 800, color: '#0077cc' }}>
+                            {r}
+                          </span>
+                          <span style={{ fontSize: '0.78rem', color: 'var(--aero-ink-muted)', fontWeight: 700 }}>
+                            ({wanakana.toRomaji(r)})
+                          </span>
+                          {lvl && <LevelBadge level={lvl} />}
+                          {pos && <span className="aero-badge badge-soft">{translatePos(pos)}</span>}
                         </div>
-                      )}
+                        <div style={{ fontSize: '0.96rem', fontWeight: 800, color: '#092c4d', marginTop: 4 }}>
+                          {pt || en}
+                        </div>
+                        {pt && en && (
+                          <div style={{ fontSize: '0.78rem', color: 'var(--aero-ink-muted)' }}>EN: {en}</div>
+                        )}
+                        {charsInWord.length > 0 && (
+                          <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                            {charsInWord.map((ch) => (
+                              <button
+                                key={ch}
+                                type="button"
+                                className="aero-btn aero-btn-glass aero-btn-sm jp-text"
+                                style={{ padding: '2px 8px' }}
+                                onClick={() => {
+                                  const k = kanjiMap.get(ch);
+                                  if (k) onInspectKanji(k);
+                                }}
+                                title={`Inspecionar kanji ${ch}`}
+                              >
+                                {ch}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        {wordCls && (
+                          <button
+                            type="button"
+                            className="aero-btn aero-btn-glass aero-btn-sm"
+                            onClick={() => {
+                              playBubbleClick();
+                              setExpandedConjKey(conjOpen ? null : rowKey);
+                            }}
+                          >
+                            Conjugar {conjOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="aero-btn aero-btn-blue aero-btn-sm"
+                          onClick={() => speakJapanese(r || w)}
+                        >
+                          <Volume2 size={14} /> Ouvir
+                        </button>
+                        <button
+                          type="button"
+                          className={`aero-btn aero-btn-sm ${rec ? 'aero-btn-aqua' : 'aero-btn-green'}`}
+                          onClick={() => {
+                            playBubbleClick();
+                            onAddSrs({
+                              kind: 'vocab',
+                              id: srsId,
+                              level: lvl || 'N3',
+                              label: w,
+                              sublabel: r,
+                              meaning: pt || en,
+                            });
+                          }}
+                        >
+                          {rec ? <Check size={14} /> : <Plus size={14} />} SRS
+                        </button>
+                      </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <button
-                        type="button"
-                        className="aero-btn aero-btn-blue aero-btn-sm"
-                        onClick={() => speakJapanese(r || w)}
-                      >
-                        <Volume2 size={14} /> Ouvir
-                      </button>
-                      <button
-                        type="button"
-                        className={`aero-btn aero-btn-sm ${rec ? 'aero-btn-aqua' : 'aero-btn-green'}`}
-                        onClick={() => {
-                          playBubbleClick();
-                          onAddSrs({
-                            kind: 'vocab',
-                            id: srsId,
-                            level: lvl || 'N3',
-                            label: w,
-                            sublabel: r,
-                            meaning: pt || en,
-                          });
-                        }}
-                      >
-                        {rec ? <Check size={14} /> : <Plus size={14} />} SRS
-                      </button>
-                    </div>
+                    {conjOpen && conjForms.length > 0 && (
+                      <div className="grid-3" style={{ gap: 8, paddingTop: 8, borderTop: '1px dashed rgba(0, 130, 200, 0.25)' }}>
+                        {conjForms.map((cf) => (
+                          <div
+                            key={cf.id}
+                            style={{
+                              padding: '7px 10px',
+                              borderRadius: 10,
+                              background: 'rgba(224, 246, 255, 0.65)',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontSize: '0.7rem', fontWeight: 900, color: '#074478' }}>{cf.namePt}</div>
+                              <div className="jp-text" style={{ fontSize: '0.96rem', fontWeight: 900 }}>{cf.japanese}</div>
+                              <div className="jp-text" style={{ fontSize: '0.74rem', color: '#0077cc' }}>{cf.reading}</div>
+                            </div>
+                            <button
+                              type="button"
+                              className="aero-btn aero-btn-glass aero-btn-sm"
+                              onClick={() => speakJapanese(cf.reading)}
+                            >
+                              <Volume2 size={12} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}

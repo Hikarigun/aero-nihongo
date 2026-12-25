@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  Check,
   CheckCircle2,
   Headphones,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   SkipBack,
   SkipForward,
@@ -11,7 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import * as wanakana from 'wanakana';
-import type { JlptLevel, SentencePt, VocabItem } from '../types';
+import type { JlptLevel, SentencePt, SrsItemKind, SrsRecord, VocabItem } from '../types';
 import { loadAllN5N3Vocab, loadSentencesPt } from '../lib/dataLoader';
 import {
   getJapaneseVoices,
@@ -28,6 +31,15 @@ import { LevelBadge } from '../components/MasteryMeter';
 
 interface ListeningStudioPageProps {
   initialLevel?: JlptLevel;
+  srsMap: Record<string, SrsRecord>;
+  onAddSrs: (item: {
+    kind: SrsItemKind;
+    id: string;
+    level: string;
+    label: string;
+    sublabel: string;
+    meaning: string;
+  }) => void;
   onGainXp: (correct: number, total: number, xp: number) => void;
 }
 
@@ -46,8 +58,15 @@ function shuffle<T>(arr: T[]): T[] {
   return c;
 }
 
+function vocabMean(v: VocabItem): string {
+  const s = (v.pt.length ? v.pt : v.en).slice(0, 2).join('; ');
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+
 export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
   initialLevel,
+  srsMap,
+  onAddSrs,
   onGainXp,
 }) => {
   const [level, setLevel] = useState<'ALL' | JlptLevel>(initialLevel || 'N5');
@@ -55,6 +74,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
   const [rate, setRate] = useState(getSpeechRate());
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoice, setSelectedVoice] = useState<string>('');
+  const [isSpeaking, setIsSpeaking] = useState(false);
 
   const [vocab, setVocab] = useState<VocabItem[]>([]);
   const [sentences, setSentences] = useState<SentencePt[]>([]);
@@ -75,6 +95,16 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
   const [shadowPauseSec, setShadowPauseSec] = useState(3);
   const [shadowHideText, setShadowHideText] = useState(false);
   const shadowTimerRef = useRef<number | null>(null);
+
+  const playClip = (text: string, customRate?: number) => {
+    if (!text) return;
+    setIsSpeaking(true);
+    speakJapanese(text, {
+      rate: customRate ?? rate,
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+    });
+  };
 
   useEffect(() => {
     const loadVoices = () => {
@@ -118,18 +148,18 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
         .map((s) => s.pt);
       setCurrentSent(target);
       setOptions(shuffle([target.pt, ...others]));
-      setTimeout(() => speakJapanese(target.ja, { rate }), 120);
+      setTimeout(() => playClip(target.ja), 120);
     } else if ((targetMode === 'vocab-quiz' || targetMode === 'dictation') && vocabPool.length >= 4) {
       const target = pickRandom(vocabPool);
-      const correctPt = target.pt[0] || target.en[0] || '';
+      const correctPt = vocabMean(target);
       const others = shuffle(
-        vocabPool.filter((v) => v.id !== target.id && (v.pt[0] || v.en[0]) !== correctPt)
+        vocabPool.filter((v) => v.id !== target.id && vocabMean(v) !== correctPt)
       )
         .slice(0, 3)
-        .map((v) => v.pt[0] || v.en[0] || '');
+        .map(vocabMean);
       setCurrentVocab(target);
       setOptions(shuffle([correctPt, ...others]));
-      setTimeout(() => speakJapanese(target.r || target.w, { rate }), 120);
+      setTimeout(() => playClip(target.r || target.w), 120);
     }
   };
 
@@ -147,9 +177,11 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
     const item = sentPool[shadowIdx % sentPool.length];
     if (!item) return;
 
+    setIsSpeaking(true);
     speakJapanese(item.ja, {
       rate,
       onEnd: () => {
+        setIsSpeaking(false);
         shadowTimerRef.current = window.setTimeout(() => {
           setShadowIdx((i) => (i + 1) % sentPool.length);
         }, shadowPauseSec * 1000);
@@ -160,6 +192,27 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
     };
   }, [shadowPlaying, shadowIdx, sentPool, rate, shadowPauseSec]);
 
+  // Keyboard shortcuts for listening modes (1-4 answer, R replay, S slow, Enter next)
+  useEffect(() => {
+    if (mode === 'shadowing' || mode === 'dictation') return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT')) return;
+      const clip = mode === 'sentence-quiz' ? currentSent?.ja || '' : currentVocab?.r || currentVocab?.w || '';
+      if (e.key.toLowerCase() === 'r') playClip(clip);
+      else if (e.key.toLowerCase() === 's') playClip(clip, 0.62);
+      else if (picked === null && ['1', '2', '3', '4'].includes(e.key)) {
+        const opt = options[Number(e.key) - 1];
+        if (opt) answerMcq(opt);
+      } else if (picked !== null && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        nextExercise();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode, picked, options, currentSent, currentVocab, rate]);
+
   const handleSpeedChange = (newRate: number) => {
     setRate(newRate);
     setSpeechRate(newRate);
@@ -168,7 +221,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
   const handleVoiceChange = (uri: string) => {
     setSelectedVoice(uri);
     setPreferredVoiceURI(uri);
-    speakJapanese('こんにちは！エアロ日本語へようこそ。', { rate });
+    playClip('こんにちは！エアロ日本語へようこそ。');
   };
 
   const answerMcq = (opt: string) => {
@@ -177,7 +230,9 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
     const correct =
       mode === 'sentence-quiz'
         ? currentSent?.pt || ''
-        : currentVocab?.pt[0] || currentVocab?.en[0] || '';
+        : currentVocab
+          ? vocabMean(currentVocab)
+          : '';
     if (opt === correct) {
       playCorrectChime();
       setStreak((s) => s + 1);
@@ -210,6 +265,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
   };
 
   const activeShadow = sentPool[shadowIdx % Math.max(1, sentPool.length)];
+  const curVocabInSrs = currentVocab ? Boolean(srsMap[`vocab:${currentVocab.id}`]) : false;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -228,7 +284,29 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
         </div>
 
         <div className="aero-window-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Controls bar: Mode + Level + Speed + Japanese Voice */}
+          {voices.length === 0 && ready && (
+            <div
+              className="aero-card"
+              style={{
+                background: 'rgba(255, 247, 214, 0.92)',
+                borderColor: '#f59e0b',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 14px',
+                fontSize: '0.84rem',
+                color: '#78350f',
+                fontWeight: 700,
+              }}
+            >
+              <AlertCircle size={18} style={{ flexShrink: 0 }} />
+              <span>
+                Nenhuma voz japonesa nativa foi listada ainda pelo navegador. No Windows, ative o pacote de fala Japonês (日本語) em Configurações → Hora e idioma → Fala, ou use o Microsoft Edge / Chrome para vozes neurais `ja-JP`.
+              </span>
+            </div>
+          )}
+
+          {/* Controls bar */}
           <div className="aero-card" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>
             <div className="aero-tabs">
               {(
@@ -246,6 +324,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
                   onClick={() => {
                     playBubbleClick();
                     stopSpeech();
+                    setIsSpeaking(false);
                     setShadowPlaying(false);
                     setMode(id);
                   }}
@@ -283,7 +362,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
               {voices.length > 0 && (
                 <select
                   className="aero-select"
-                  style={{ width: 'auto', maxWidth: 200 }}
+                  style={{ width: 'auto', maxWidth: 210 }}
                   value={selectedVoice}
                   onChange={(e) => handleVoiceChange(e.target.value)}
                 >
@@ -297,19 +376,20 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
             </div>
           </div>
 
-          {/* MODE 1 & 2: LISTENING QUIZ (SENTENCE OR VOCAB) */}
+          {/* MODE 1 & 2: LISTENING QUIZ */}
           {(mode === 'sentence-quiz' || mode === 'vocab-quiz') && (
             <div style={{ maxWidth: 780, margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="aero-player-deck" style={{ textAlign: 'center' }}>
                 <div className="aero-lcd-screen" style={{ marginBottom: 14 }}>
-                  <div style={{ fontSize: '0.76rem', opacity: 0.8, letterSpacing: '0.06em' }}>
-                    AERO CHŌKAI DECK • {mode === 'sentence-quiz' ? 'COMPREENSÃO DE FRASE' : 'COMPREENSÃO DE PALAVRA'}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', opacity: 0.85 }}>
+                    <span>AERO CHŌKAI DECK • {mode === 'sentence-quiz' ? 'COMPREENSÃO DE FRASE' : 'COMPREENSÃO DE PALAVRA'}</span>
+                    {isSpeaking && <span className="aero-speaking-pulse">♪ Reproduzindo...</span>}
                   </div>
-                  <div className="jp-text" style={{ fontSize: '1.5rem', fontWeight: 900, marginTop: 6, minHeight: 40 }}>
+                  <div className="jp-text" style={{ fontSize: '1.5rem', fontWeight: 900, marginTop: 10, minHeight: 42 }}>
                     {picked !== null
                       ? mode === 'sentence-quiz'
                         ? currentSent?.ja
-                        : `${currentVocab?.w} (${currentVocab?.r})`
+                        : `${currentVocab?.w} (${currentVocab?.r} — ${currentVocab?.rm})`
                       : '● ● ●  Ouça atentamente e escolha a resposta abaixo  ● ● ●'}
                   </div>
                 </div>
@@ -319,29 +399,28 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
                     type="button"
                     className="aero-btn aero-btn-blue"
                     onClick={() =>
-                      speakJapanese(
+                      playClip(
                         mode === 'sentence-quiz'
                           ? currentSent?.ja || ''
-                          : currentVocab?.r || currentVocab?.w || '',
-                        { rate }
+                          : currentVocab?.r || currentVocab?.w || ''
                       )
                     }
                   >
-                    <Volume2 size={18} /> Ouvir Novamente
+                    <Volume2 size={18} /> Ouvir Novamente (<kbd className="aero-kbd">R</kbd>)
                   </button>
                   <button
                     type="button"
                     className="aero-btn aero-btn-glass"
                     onClick={() =>
-                      speakJapanese(
+                      playClip(
                         mode === 'sentence-quiz'
                           ? currentSent?.ja || ''
                           : currentVocab?.r || currentVocab?.w || '',
-                        { rate: 0.62 }
+                        0.62
                       )
                     }
                   >
-                    <RotateCcw size={15} /> Repetir Bem Devagar (0.62×)
+                    <RotateCcw size={15} /> Bem Devagar 0.62× (<kbd className="aero-kbd">S</kbd>)
                   </button>
                 </div>
               </div>
@@ -351,7 +430,9 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
                   const correct =
                     mode === 'sentence-quiz'
                       ? currentSent?.pt
-                      : currentVocab?.pt[0] || currentVocab?.en[0];
+                      : currentVocab
+                        ? vocabMean(currentVocab)
+                        : '';
                   const cls =
                     picked === null
                       ? ''
@@ -376,9 +457,29 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
               </div>
 
               {picked !== null && (
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  {mode === 'vocab-quiz' && currentVocab && (
+                    <button
+                      type="button"
+                      className={`aero-btn ${curVocabInSrs ? 'aero-btn-aqua' : 'aero-btn-glass'}`}
+                      onClick={() => {
+                        playBubbleClick();
+                        onAddSrs({
+                          kind: 'vocab',
+                          id: currentVocab.id,
+                          level: currentVocab.lvl,
+                          label: currentVocab.w,
+                          sublabel: currentVocab.r,
+                          meaning: vocabMean(currentVocab),
+                        });
+                      }}
+                    >
+                      {curVocabInSrs ? <Check size={15} /> : <Plus size={15} />}
+                      {curVocabInSrs ? 'Na Agenda SRS' : 'Salvar no SRS'}
+                    </button>
+                  )}
                   <button type="button" className="aero-btn aero-btn-green" onClick={() => nextExercise()}>
-                    Próximo Áudio →
+                    Próximo Áudio → (Enter)
                   </button>
                 </div>
               )}
@@ -390,25 +491,25 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
             <div style={{ maxWidth: 720, margin: '0 auto', width: '100%', display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div className="aero-player-deck" style={{ textAlign: 'center' }}>
                 <div className="aero-lcd-screen" style={{ marginBottom: 14 }}>
-                  <div style={{ fontSize: '0.76rem', opacity: 0.8 }}>
+                  <div style={{ fontSize: '0.76rem', opacity: 0.85 }}>
                     DITADO EM KANA — TREINE SEU OUVIDO PARA SONS LONGOS E っ!
                   </div>
                   <div style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: 6 }}>
-                    Dica de significado: {currentVocab.pt[0] || currentVocab.en[0]}
+                    Dica de significado: {vocabMean(currentVocab)}
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
                   <button
                     type="button"
                     className="aero-btn aero-btn-blue"
-                    onClick={() => speakJapanese(currentVocab.r, { rate })}
+                    onClick={() => playClip(currentVocab.r)}
                   >
                     <Volume2 size={18} /> Tocar Palavra
                   </button>
                   <button
                     type="button"
                     className="aero-btn aero-btn-glass"
-                    onClick={() => speakJapanese(currentVocab.r, { rate: 0.6 })}
+                    onClick={() => playClip(currentVocab.r, 0.6)}
                   >
                     0.6× Lento
                   </button>
@@ -458,7 +559,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
             </div>
           )}
 
-          {/* MODE 4: FRUTIGER AERO 2007 SHADOWING MEDIA PLAYER */}
+          {/* MODE 4: SHADOWING MEDIA PLAYER */}
           {mode === 'shadowing' && activeShadow && (
             <div style={{ maxWidth: 800, margin: '0 auto', width: '100%' }}>
               <div className="aero-player-deck" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -468,6 +569,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
                     <strong style={{ color: '#053969' }}>
                       Aero Shadowing Player — Faixa {(shadowIdx % sentPool.length) + 1} de {sentPool.length}
                     </strong>
+                    {isSpeaking && <span className="aero-badge badge-n4">♪ Falando</span>}
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <label style={{ fontSize: '0.78rem', fontWeight: 800, color: '#074478' }}>
@@ -512,6 +614,7 @@ export const ListeningStudioPage: React.FC<ListeningStudioPageProps> = ({
                       playBubbleClick();
                       if (shadowPlaying) {
                         stopSpeech();
+                        setIsSpeaking(false);
                         if (shadowTimerRef.current) clearTimeout(shadowTimerRef.current);
                         setShadowPlaying(false);
                       } else {

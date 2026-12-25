@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookA,
   BookOpenCheck,
   Compass,
   Headphones,
   Home,
-  Palette,
+  Search,
+  SlidersHorizontal,
   Sparkles,
   Volume2,
   VolumeX,
@@ -32,9 +33,16 @@ import {
   recordStudyProgress,
   saveSchedules,
 } from './lib/srs';
-import { playBubbleClick, setSoundEffectsEnabled, stopSpeech } from './lib/audio';
+import {
+  getSpeechRate,
+  playBubbleClick,
+  setSoundEffectsEnabled,
+  setSpeechRate,
+  stopSpeech,
+} from './lib/audio';
 import { AeroBackdrop } from './components/AeroBackdrop';
 import { QuickDetailModal } from './components/QuickDictModal';
+import { QuickSearchModal } from './components/QuickSearchModal';
 import { HomePage } from './pages/HomePage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
 import { LevelStudyPage } from './pages/LevelStudyPage';
@@ -43,10 +51,10 @@ import { ListeningStudioPage } from './pages/ListeningStudioPage';
 import { ReadingsPage } from './pages/ReadingsPage';
 import { DictionaryPage } from './pages/DictionaryPage';
 
-const THEMES: { id: AeroTheme; label: string }[] = [
-  { id: 'vista-sky', label: 'Vista Sky' },
-  { id: 'aqua-ocean', label: 'Aqua Ocean' },
-  { id: 'aurora-glass', label: 'Aurora 2007' },
+const THEMES: { id: AeroTheme; label: string; swatch: string }[] = [
+  { id: 'vista-sky', label: 'Vista Sky', swatch: 'linear-gradient(135deg, #38bdf8, #4ade80)' },
+  { id: 'aqua-ocean', label: 'Aqua Ocean', swatch: 'linear-gradient(135deg, #0077c8, #2ec4b6)' },
+  { id: 'aurora-glass', label: 'Aurora 2007', swatch: 'linear-gradient(135deg, #0ea5d6, #34d399)' },
 ];
 
 export const App: React.FC = () => {
@@ -58,6 +66,10 @@ export const App: React.FC = () => {
   const [showFurigana, setShowFurigana] = useState(true);
   const [sfxOn, setSfxOn] = useState(true);
   const [bubblesOn, setBubblesOn] = useState(true);
+  const [voiceSpeed, setVoiceSpeed] = useState(getSpeechRate());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement | null>(null);
 
   const [meta, setMeta] = useState<DatasetMeta | null>(null);
   const [allKanjiLookup, setAllKanjiLookup] = useState<Map<string, KanjiItem>>(new Map());
@@ -66,6 +78,7 @@ export const App: React.FC = () => {
   const [schedules, setSchedules] = useState<StudySchedule[]>(() => loadSchedules());
 
   const [quizPreset, setQuizPreset] = useState<{ level?: JlptLevel; mode?: string }>({});
+  const [customQuizPool, setCustomQuizPool] = useState<{ title: string; items: VocabItem[] } | null>(null);
   const [inspectVocab, setInspectVocab] = useState<VocabItem | null>(null);
   const [inspectKanji, setInspectKanji] = useState<KanjiItem | null>(null);
 
@@ -80,10 +93,32 @@ export const App: React.FC = () => {
       .catch(() => {});
   }, []);
 
-  const cycleTheme = () => {
+  // Global Ctrl+K shortcut for Quick Search & click-outside to close settings popover
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickSearchOpen((o) => !o);
+      } else if (e.key === 'Escape') {
+        setQuickSearchOpen(false);
+        setSettingsOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onClickOutside);
+    };
+  }, []);
+
+  const chooseTheme = (next: AeroTheme) => {
     playBubbleClick();
-    const idx = THEMES.findIndex((t) => t.id === theme);
-    const next = THEMES[(idx + 1) % THEMES.length].id;
     setTheme(next);
     localStorage.setItem('aeronihongo_theme', next);
   };
@@ -98,7 +133,17 @@ export const App: React.FC = () => {
   const handleNavigate = (next: NavSection, preset?: { level?: JlptLevel; mode?: string }) => {
     stopSpeech();
     if (preset) setQuizPreset(preset);
+    if (next !== 'renshuu') setCustomQuizPool(null);
     setSection(next);
+    setSettingsOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleStartLessonQuiz = (title: string, items: VocabItem[], level: JlptLevel) => {
+    stopSpeech();
+    setQuizPreset({ level, mode: 'vocab-meaning' });
+    setCustomQuizPool({ title, items });
+    setSection('renshuu');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -145,8 +190,6 @@ export const App: React.FC = () => {
     setSchedules(loadSchedules());
   };
 
-  const activeThemeLabel = THEMES.find((t) => t.id === theme)?.label || 'Vista Sky';
-
   return (
     <>
       <AeroBackdrop theme={theme} bubblesEnabled={bubblesOn} />
@@ -166,7 +209,7 @@ export const App: React.FC = () => {
             </div>
             <div>
               <div className="aero-brand-title">AeroNihongo</div>
-              <div className="aero-brand-sub">Estúdio Japonês N5 → N3 • 2007</div>
+              <div className="aero-brand-sub">Estúdio Japonês N5 → N3</div>
             </div>
           </div>
 
@@ -191,6 +234,9 @@ export const App: React.FC = () => {
             >
               <Compass size={14} /> Fundamentos
             </button>
+
+            <span className="aero-nav-divider" aria-hidden="true" />
+
             <button
               type="button"
               className={`aero-nav-btn level-n5 ${section === 'n5' ? 'active' : ''}`}
@@ -221,6 +267,9 @@ export const App: React.FC = () => {
             >
               N3
             </button>
+
+            <span className="aero-nav-divider" aria-hidden="true" />
+
             <button
               type="button"
               className={`aero-nav-btn ${section === 'renshuu' ? 'active' : ''}`}
@@ -263,7 +312,20 @@ export const App: React.FC = () => {
             </button>
           </nav>
 
+          {/* Clean, Labeled Utility Controls */}
           <div className="aero-controls">
+            <button
+              type="button"
+              className="aero-icon-pill"
+              onClick={() => {
+                playBubbleClick();
+                setQuickSearchOpen(true);
+              }}
+              title="Busca rápida universal no dicionário (Ctrl+K)"
+            >
+              <Search size={13} /> Buscar <kbd className="aero-kbd">Ctrl+K</kbd>
+            </button>
+
             <button
               type="button"
               className={`aero-icon-pill ${showFurigana ? 'on' : ''}`}
@@ -271,34 +333,24 @@ export const App: React.FC = () => {
                 playBubbleClick();
                 setShowFurigana((f) => !f);
               }}
-              title="Mostrar/ocultar furigana (leitura sobre os kanjis)"
+              title="Exibir ou ocultar furigana (leitura em hiragana sobre os kanjis)"
             >
-              <span className="jp-text">ふり</span> {showFurigana ? 'ON' : 'OFF'}
+              Furigana {showFurigana ? 'ON' : 'OFF'}
             </button>
-            <button
-              type="button"
-              className={`aero-icon-pill ${sfxOn ? 'on' : ''}`}
-              onClick={toggleSfx}
-              title="Efeitos sonoros Frutiger Aero"
-            >
-              {sfxOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
-            </button>
-            <button
-              type="button"
-              className="aero-icon-pill"
-              onClick={cycleTheme}
-              title="Alternar tema Frutiger Aero"
-            >
-              <Palette size={14} /> {activeThemeLabel}
-            </button>
-            <button
-              type="button"
-              className={`aero-icon-pill ${bubblesOn ? 'on' : ''}`}
-              onClick={() => setBubblesOn((b) => !b)}
-              title="Ativar/desativar bolhas animadas"
-            >
-              ○
-            </button>
+
+            <div className="aero-settings-wrap">
+              <button
+                type="button"
+                className={`aero-icon-pill ${settingsOpen ? 'on' : ''}`}
+                onClick={() => {
+                  playBubbleClick();
+                  setSettingsOpen((o) => !o);
+                }}
+                title="Ajustes de tema, som, bolhas e voz"
+              >
+                <SlidersHorizontal size={13} /> Ajustes
+              </button>
+            </div>
           </div>
         </header>
 
@@ -326,6 +378,8 @@ export const App: React.FC = () => {
               showFurigana={showFurigana}
               srsMap={srsMap}
               onAddSrs={handleAddSrs}
+              onRecordSrs={handleRecordSrs}
+              onGainXp={(c, t, xp) => handleGainXp(c, t, xp, false)}
               onInspectVocab={(v) => {
                 setInspectKanji(null);
                 setInspectVocab(v);
@@ -334,6 +388,7 @@ export const App: React.FC = () => {
                 setInspectVocab(null);
                 setInspectKanji(k);
               }}
+              onStartLessonQuiz={handleStartLessonQuiz}
               onNavigate={handleNavigate}
             />
           )}
@@ -342,6 +397,8 @@ export const App: React.FC = () => {
             <RenshuuQuizPage
               initialLevel={quizPreset.level}
               initialMode={quizPreset.mode}
+              customVocabPool={customQuizPool}
+              onClearCustomPool={() => setCustomQuizPool(null)}
               showFurigana={showFurigana}
               srsMap={srsMap}
               onRecordSrs={handleRecordSrs}
@@ -352,6 +409,8 @@ export const App: React.FC = () => {
           {section === 'audicao' && (
             <ListeningStudioPage
               initialLevel={quizPreset.level}
+              srsMap={srsMap}
+              onAddSrs={handleAddSrs}
               onGainXp={(c, t, xp) => handleGainXp(c, t, xp, false)}
             />
           )}
@@ -376,9 +435,134 @@ export const App: React.FC = () => {
         </main>
 
         <footer className="aero-footer">
-          AeroNihongo — Estúdio Frutiger Aero de Japonês (N5 → N3) • Dados abertos: OpenJLPT (CC-BY-SA-4.0), JMdict / KANJIDIC2 / KRADFILE (EDRDG), JMdict Português e Tatoeba/OPUS (CC-BY 2.0 FR)
+          AeroNihongo — Estúdio Frutiger Aero de Japonês (N5 → N3) • Dados abertos: OpenJLPT (CC-BY-SA-4.0), JMdict / KANJIDIC2 / KRADFILE (EDRDG) e Tatoeba/OPUS (CC-BY 2.0 FR)
         </footer>
       </div>
+
+      {/* Global Settings Modal/Drawer outside sticky header so backdrop-filter never clips it */}
+      {settingsOpen && (
+        <div className="aero-modal-overlay" onClick={() => setSettingsOpen(false)}>
+          <div
+            ref={settingsRef}
+            className="aero-popover"
+            style={{ position: 'relative', right: 'auto', top: 'auto', width: 'min(380px, 94vw)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 900, fontSize: '1rem', color: '#053969' }}>
+                Preferências AeroNihongo
+              </span>
+              <button
+                type="button"
+                className="aero-btn aero-btn-glass aero-btn-sm"
+                onClick={() => setSettingsOpen(false)}
+              >
+                Fechar
+              </button>
+            </div>
+
+            <div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 900, color: 'var(--aero-ink-muted)', marginBottom: 6 }}>
+                TEMA FRUTIGER AERO
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {THEMES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`aero-btn aero-btn-sm ${theme === t.id ? 'aero-btn-blue' : 'aero-btn-glass'}`}
+                    style={{ justifyContent: 'flex-start' }}
+                    onClick={() => chooseTheme(t.id)}
+                  >
+                    <span
+                      style={{
+                        width: 14,
+                        height: 14,
+                        borderRadius: '50%',
+                        background: t.swatch,
+                        border: '1px solid rgba(255,255,255,0.9)',
+                        display: 'inline-block',
+                      }}
+                    />
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.84rem', fontWeight: 800 }}>Efeitos Sonoros Aero</span>
+              <button
+                type="button"
+                className={`aero-btn aero-btn-sm ${sfxOn ? 'aero-btn-green' : 'aero-btn-glass'}`}
+                onClick={toggleSfx}
+              >
+                {sfxOn ? <Volume2 size={13} /> : <VolumeX size={13} />} {sfxOn ? 'Ligado' : 'Mudo'}
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.84rem', fontWeight: 800 }}>Bolhas Animadas</span>
+              <button
+                type="button"
+                className={`aero-btn aero-btn-sm ${bubblesOn ? 'aero-btn-green' : 'aero-btn-glass'}`}
+                onClick={() => setBubblesOn((b) => !b)}
+              >
+                {bubblesOn ? 'Ligadas' : 'Desligadas'}
+              </button>
+            </div>
+
+            <div>
+              <div style={{ fontSize: '0.72rem', fontWeight: 900, color: 'var(--aero-ink-muted)', marginBottom: 4 }}>
+                VELOCIDADE PADRÃO DA VOZ JAPONESA
+              </div>
+              <select
+                className="aero-select"
+                style={{ padding: '7px 10px', fontSize: '0.84rem' }}
+                value={voiceSpeed}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setVoiceSpeed(v);
+                  setSpeechRate(v);
+                }}
+              >
+                <option value={0.65}>0.65× Bem Lento (Iniciante)</option>
+                <option value={0.82}>0.82× Estudo Claro</option>
+                <option value={0.92}>0.92× Natural</option>
+                <option value={1.1}>1.10× Rápido</option>
+              </select>
+            </div>
+
+            <div
+              style={{
+                padding: 10,
+                borderRadius: 10,
+                background: 'rgba(220, 244, 255, 0.72)',
+                fontSize: '0.76rem',
+                color: 'var(--aero-ink-soft)',
+                lineHeight: 1.55,
+              }}
+            >
+              <strong>Atalhos úteis:</strong> <kbd className="aero-kbd">Ctrl+K</kbd> Busca rápida •{' '}
+              <kbd className="aero-kbd">1–4</kbd> Responder quiz • <kbd className="aero-kbd">R</kbd> Repetir áudio •{' '}
+              <kbd className="aero-kbd">H</kbd> Dica • <kbd className="aero-kbd">Espaço</kbd> Virar cartão •{' '}
+              <kbd className="aero-kbd">Enter</kbd> Avançar
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Quick Search Modal (Ctrl+K) */}
+      <QuickSearchModal
+        open={quickSearchOpen}
+        onClose={() => setQuickSearchOpen(false)}
+        srsMap={srsMap}
+        onAddSrs={handleAddSrs}
+        onInspectKanji={(k) => {
+          setInspectVocab(null);
+          setInspectKanji(k);
+        }}
+      />
 
       {/* Global Quick Kanji / Vocab Detail Modal */}
       <QuickDetailModal
